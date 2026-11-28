@@ -16,7 +16,40 @@
 
 Docker is **not** installed on this server. The Docker / Compose setup at the end of this page is an alternative for a new server.
 
-## Releasing a change
+## Automatic releases (GitHub Actions)
+
+`.github/workflows/ci-cd.yml` runs the type check, tests and build on every pull request and every push to `main`. When they pass on `main`, it deploys that commit through `scripts/ci-deploy.sh`, which runs the same `npm run deploy` as a manual release.
+
+- **A release with a new or changed SQL file stops** before touching the site. Apply the SQL on the server, then go to **Actions → CI/CD → Run workflow** and tick **migrations applied**.
+- **Logs:** Actions logs are public, so they show only the result. The full output is in `~/backups/ci-deploy.log` on the server.
+- **Rollback** is still `npm run rollback` on the server. Revert the bad commit too, or the next push releases it again.
+- **Pause deploys:** set the repository variable `DEPLOY_ENABLED` to `false`. Checks keep running.
+
+### One-time setup
+
+1. On the server, pull the version that contains `scripts/ci-deploy.sh`:
+   ```sh
+   cd /var/www/fluentlearner/app && git pull --ff-only origin main && npm run deploy
+   ```
+2. On your computer, make a key used only for deploys and allow it on the server. The `command=` and `restrict` options mean it can run the deploy script and nothing else.
+   ```sh
+   VPS=<vps-ip>
+   ssh-keygen -t ed25519 -N '' -C github-deploy -f ~/.ssh/fluentlearner_deploy
+   echo "command=\"bash /var/www/fluentlearner/app/scripts/ci-deploy.sh\",restrict $(cat ~/.ssh/fluentlearner_deploy.pub)" |
+     ssh root@$VPS 'cat >> ~/.ssh/authorized_keys'
+   ```
+3. Save the settings in GitHub (needs the `gh` CLI), then delete the local copy of the key:
+   ```sh
+   gh api -X PUT repos/{owner}/{repo}/environments/production
+   gh secret set VPS_SSH_KEY --env production < ~/.ssh/fluentlearner_deploy
+   gh secret set VPS_HOST --env production --body "$VPS"
+   ssh-keygen -F $VPS | grep -v '^#' | gh secret set VPS_KNOWN_HOSTS --env production
+   gh variable set DEPLOY_ENABLED --body true
+   rm ~/.ssh/fluentlearner_deploy ~/.ssh/fluentlearner_deploy.pub
+   ```
+4. Test it: **Actions → CI/CD → Run workflow**.
+
+## Releasing a change by hand
 
 ### On your computer
 

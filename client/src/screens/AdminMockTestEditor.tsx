@@ -2048,6 +2048,9 @@ function validate(settings: Settings, sections: SectionDraft[]) {
   if (settings.series && (!settings.bookNumber || !settings.testNumber))
     return "Choose the book and test number.";
   if (!sections.length) return "Add at least one section.";
+  // A Listening draft can hold audio alone; its questions are added later.
+  const listeningDraft =
+    settings.module === "listening" && !settings.isPublished;
   let n = 0;
   for (const [sectionIndex, section] of sections.entries()) {
     // Part 2's questions take their cue card from the part's rich text.
@@ -2071,6 +2074,7 @@ function validate(settings: Settings, sections: SectionDraft[]) {
     if (
       settings.module === "listening" &&
       settings.format === "full" &&
+      !(listeningDraft && !section.questions.length) &&
       section.questions.reduce(
         (total, question) =>
           total + Math.max(1, choiceSelectionCount(question.type)),
@@ -2121,7 +2125,12 @@ function validate(settings: Settings, sections: SectionDraft[]) {
         return `Add at least one accepted answer for question ${n}.`;
     }
   }
-  if (!n) return "Add at least one question.";
+  if (!n && !(listeningDraft && sections.some(s => s.audioUrl)))
+    return settings.module === "listening"
+      ? settings.isPublished
+        ? "Add questions before publishing, or switch Published off to save the audio."
+        : "Upload audio or add at least one question."
+      : "Add at least one question.";
   return null;
 }
 

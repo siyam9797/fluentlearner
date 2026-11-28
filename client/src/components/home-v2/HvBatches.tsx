@@ -20,7 +20,8 @@ function startsIn(date: Date | null) {
 
 /** Home section listing every upcoming batch with seats left; renders nothing when there are none. */
 export default function HvBatches() {
-  const { t } = useV2Content();
+  const { t, on } = useV2Content();
+  const showMax = on("v2_home_batches_show_max");
   const batches = useUpcomingBatches();
   const courses = useCourseCards();
   const track = useRef<HTMLDivElement>(null);
@@ -196,20 +197,24 @@ export default function HvBatches() {
                         <Users className="h-4 w-4" aria-hidden="true" />
                         {batch.seatsLeft === 1
                           ? "Last seat left"
-                          : `${batch.seatsLeft} of ${batch.capacity} seats left`}
+                          : showMax
+                            ? `${batch.seatsLeft} of ${batch.capacity} seats left`
+                            : `${batch.seatsLeft} seats left`}
                       </span>
-                      <span
-                        className={cn(
-                          "h-1.5 overflow-hidden rounded-full",
-                          i === 0 ? "bg-cream/15" : "bg-ink/10"
-                        )}
-                        aria-hidden="true"
-                      >
+                      {showMax && (
                         <span
-                          className="block h-full rounded-full bg-brand-red"
-                          style={{ width: `${filled}%` }}
-                        />
-                      </span>
+                          className={cn(
+                            "h-1.5 overflow-hidden rounded-full",
+                            i === 0 ? "bg-cream/15" : "bg-ink/10"
+                          )}
+                          aria-hidden="true"
+                        >
+                          <span
+                            className="block h-full rounded-full bg-brand-red"
+                            style={{ width: `${filled}%` }}
+                          />
+                        </span>
+                      )}
                     </>
                   )}
                 </div>

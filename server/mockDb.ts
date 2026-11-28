@@ -402,10 +402,25 @@ export async function copyModuleContent(sourceId: number, targetId: number) {
 
 export async function setTestPublished(testId: number, isPublished: boolean) {
   const database = await db();
+  if (isPublished) await assertListeningHasQuestions(testId);
   await database
     .update(mockTests)
     .set({ isPublished })
     .where(eq(mockTests.id, testId));
+}
+
+/** Listening drafts may be saved with audio only, so check before students see one. */
+async function assertListeningHasQuestions(testId: number) {
+  const test = await getTestTree(testId);
+  if (test?.module !== "listening") return;
+  const incomplete =
+    !test.sections.some(s => s.questions.length) ||
+    (test.format === "full" && test.sections.some(s => !s.questions.length));
+  if (incomplete)
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "Add questions to every part before publishing",
+    });
 }
 
 // ============================================

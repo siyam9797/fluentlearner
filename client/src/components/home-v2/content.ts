@@ -591,6 +591,7 @@ export const V2_SECTIONS: V2Section[] = [
     preview: "/",
     fields: [
       show("v2_home_batches_show"),
+      show("v2_home_batches_show_max", "Show maximum seats on cards"),
       text("v2_home_batches_label", "Label", "Upcoming Batches"),
       text(
         "v2_home_batches_title",

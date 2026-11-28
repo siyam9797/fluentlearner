@@ -71,7 +71,7 @@ All scripts are plain Node ESM in `server/scripts/` and read `.env`.
 
 ## Shipping a change
 
-Run `npm run check && npm test && npm run build`, push to `main`, then on the server run `git pull --ff-only origin main && npm run deploy`. The full checklist, including database migrations and rollback, is in [deployment.md](deployment.md#releasing-a-change).
+Run `npm run check && npm test && npm run build` and push to `main`. GitHub Actions repeats those checks and then [deploys automatically](deployment.md#automatic-releases-github-actions) once set up. Database migrations, rollback and [releasing by hand](deployment.md#releasing-a-change-by-hand) are covered there too.
 
 ## Tests and checks
 

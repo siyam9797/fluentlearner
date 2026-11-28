@@ -82,6 +82,7 @@ step "5/5 Checking the site"
 if curl -fsS --retry 15 --retry-delay 2 --retry-connrefused \
     "http://127.0.0.1:${PORT}/api/health" >/dev/null; then
   pm2 ls
+  git rev-parse HEAD > "${BACKUP_DIR}/deployed-commit"
   printf '\n\033[32m✓ Deployed %s\033[0m\n' "$(git log --oneline -1)"
 else
   echo "Health check failed. Recent logs:"
