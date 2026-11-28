@@ -924,6 +924,14 @@ export function practiceTypesInTest(test: PracticeTree) {
   );
 }
 
+/** How many question numbers these take: "choose two" is one question but two numbers. */
+export function questionNumberCount(questions: { type: MockQuestionType }[]) {
+  return questions.reduce(
+    (total, q) => total + Math.max(1, CHOICE_SELECTION_COUNTS[q.type] ?? 1),
+    0
+  );
+}
+
 /** Question numbers as printed on the paper; a multi-answer question takes one number per answer. */
 export function questionNumbers(
   sections: { questions: { id: number; type: MockQuestionType }[] }[]

@@ -47,6 +47,7 @@ import {
   MODULE_LABELS,
   overallFromCriteria,
   practiceQuestionIds,
+  questionNumberCount,
   practiceTypeInfo,
   practiceTypesInTest,
   questionNumbers,
@@ -118,10 +119,9 @@ export async function listTestsWithStats() {
     .select()
     .from(mockTests)
     .orderBy(asc(mockTests.sortOrder), desc(mockTests.createdAt));
-  const questionCounts = await database
-    .select({ testId: mockQuestions.testId, n: sql<number>`count(*)` })
-    .from(mockQuestions)
-    .groupBy(mockQuestions.testId);
+  const questionTypes = await database
+    .select({ testId: mockQuestions.testId, type: mockQuestions.type })
+    .from(mockQuestions);
   const attemptCounts = await database
     .select({
       testId: mockAttempts.testId,
@@ -132,8 +132,8 @@ export async function listTestsWithStats() {
     .groupBy(mockAttempts.testId);
   return tests.map(test => ({
     ...test,
-    questionCount: Number(
-      questionCounts.find(q => q.testId === test.id)?.n ?? 0
+    questionCount: questionNumberCount(
+      questionTypes.filter(q => q.testId === test.id)
     ),
     attemptCount: Number(
       attemptCounts.find(a => a.testId === test.id)?.total ?? 0
@@ -396,7 +396,10 @@ export async function copyModuleContent(sourceId: number, targetId: number) {
       .update(mockTests)
       .set({ format: source.format, durationMinutes: source.durationMinutes })
       .where(eq(mockTests.id, targetId));
-    return { sections: sections.length, questions: questions.length };
+    return {
+      sections: sections.length,
+      questions: questionNumberCount(questions),
+    };
   });
 }
 
@@ -1023,7 +1026,9 @@ export async function listStudentTests(userId: number) {
         return [
           key,
           {
-            questionCount: practiceQuestionIds(tree, key).size,
+            questionCount: questionNumberCount(
+              questions.filter(q => practiceQuestionIds(tree, key).has(q.id))
+            ),
             attemptsUsed: tries.length,
             inProgressAttemptId:
               tries.find(a => a.status === "in_progress" && !isExpired(a))
@@ -1040,9 +1045,8 @@ export async function listStudentTests(userId: number) {
       ...test,
       durationMinutes:
         test.durationMinutes ?? DEFAULT_DURATION_MINUTES[test.module],
-      questionCount: tree.sections.reduce(
-        (n, section) => n + section.questions.length,
-        0
+      questionCount: questionNumberCount(
+        tree.sections.flatMap(section => section.questions)
       ),
       drills,
       attemptsUsed: mine.length,

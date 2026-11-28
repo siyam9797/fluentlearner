@@ -49,6 +49,7 @@ import {
   READING_TYPE_INSTRUCTIONS,
   seriesModuleTitle,
   choiceSelectionCount,
+  questionNumberCount,
   isCompletionType,
   isAutoMarkedModule,
   optionIndex,
@@ -680,6 +681,10 @@ function MediaInput({
         {value ? (
           <div className="flex w-full flex-col items-center gap-4">
             <Music2 className="h-8 w-8 stroke-[1.4] text-[#c76f42]" />
+            {/* Uploads keep their file name in the URL (storagePutNamed). */}
+            <p className="max-w-xl break-all text-center text-sm font-semibold text-[#30363d]">
+              {value.split("/").pop()}
+            </p>
             <audio controls src={value} className="w-full max-w-xl" />
             <button
               type="button"
@@ -2312,9 +2317,8 @@ export default function AdminMockTestEditor() {
                   module: existing.module,
                   setTitle: existing.title,
                   variant: existing.variant,
-                  questionCount: existing.sections.reduce(
-                    (sum, section) => sum + section.questions.length,
-                    0
+                  questionCount: questionNumberCount(
+                    existing.sections.flatMap(section => section.questions)
                   ),
                 }}
                 note="Unsaved changes in this editor will be lost."
