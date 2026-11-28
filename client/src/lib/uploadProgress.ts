@@ -31,8 +31,18 @@ function xhrFetch(url: string, init: RequestInit, onProgress: OnProgress) {
       if (event.lengthComputable)
         onProgress(Math.round((event.loaded / event.total) * 100));
     };
-    xhr.onload = () =>
+    xhr.onload = () => {
+      // A proxy in front of the app answers with an HTML error page, not JSON.
+      if (xhr.responseText.trimStart().startsWith("<"))
+        return reject(
+          new Error(
+            xhr.status === 413
+              ? "This file is larger than the server accepts."
+              : `Upload failed (server error ${xhr.status}). Try again.`
+          )
+        );
       resolve(new Response(xhr.responseText, { status: xhr.status }));
+    };
     xhr.onerror = () => reject(new TypeError("Upload failed. Try again."));
     xhr.onabort = () =>
       reject(new DOMException("Upload cancelled", "AbortError"));

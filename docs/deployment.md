@@ -133,7 +133,7 @@ mysql -h localhost -u fluentlearner -p fluentlearner < ~/backups/db-<date>.sql
 
 ## Setting up a new server (PM2)
 
-1. Install Node 22+, MySQL 8, PM2 (`npm i -g pm2`), and a reverse proxy with HTTPS (Nginx + Certbot, or Caddy) that forwards to `127.0.0.1:3000`.
+1. Install Node 22+, MySQL 8, PM2 (`npm i -g pm2`), and a reverse proxy with HTTPS (Nginx + Certbot, or Caddy) that forwards to `127.0.0.1:3000`. Nginx must allow large uploads: set `client_max_body_size 90m;` for the site (files travel as base64, so a 64 MB video is about 86 MB).
 2. `git clone` the repository into the app folder, and create `.env` with at least:
    ```sh
    NODE_ENV=production
