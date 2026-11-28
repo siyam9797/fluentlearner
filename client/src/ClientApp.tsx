@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { httpBatchLink, TRPCClientError } from "@trpc/client";
+import { httpBatchLink, splitLink, TRPCClientError } from "@trpc/client";
 import superjson from "superjson";
 import { trpc } from "@/lib/trpc";
+import { isTrackedUpload, uploadLink } from "@/lib/uploadProgress";
 import { UNAUTHED_ERR_MSG } from "@shared/const";
 import App from "@/App";
 import {
@@ -41,11 +42,15 @@ export default function ClientApp(initialData: PublicData) {
   const [trpcClient] = useState(() =>
     trpc.createClient({
       links: [
-        httpBatchLink({
-          url: "/api/trpc",
-          transformer: superjson,
-          fetch: (input, init) =>
-            fetch(input, { ...init, credentials: "include" }),
+        splitLink({
+          condition: op => isTrackedUpload(op.context),
+          true: uploadLink,
+          false: httpBatchLink({
+            url: "/api/trpc",
+            transformer: superjson,
+            fetch: (input, init) =>
+              fetch(input, { ...init, credentials: "include" }),
+          }),
         }),
       ],
     })

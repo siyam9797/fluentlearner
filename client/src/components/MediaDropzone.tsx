@@ -3,11 +3,13 @@
 import { useRef, useState } from "react";
 import { Loader2, Upload } from "lucide-react";
 import { cn } from "@/lib/utils";
+import UploadProgress from "./UploadProgress";
 
 /** The media uploader: a dashed drop area that also opens the file browser when clicked. */
 export default function MediaDropzone({
   accept,
   uploading,
+  progress,
   onFile,
   noun = "image",
   hint,
@@ -15,6 +17,8 @@ export default function MediaDropzone({
 }: {
   accept: string;
   uploading: boolean;
+  /** Percent sent, shown while uploading. */
+  progress: number;
   onFile: (file: File) => void;
   /** What is uploaded, e.g. "image" or "audio file". */
   noun?: string;
@@ -70,9 +74,13 @@ export default function MediaDropzone({
             ? `Uploading ${noun}…`
             : `Drop ${/^[aeiou]/i.test(noun) ? "an" : "a"} ${noun} here or browse`}
         </strong>
-        <span className="mt-2 text-sm text-[#69737e] sm:text-[15px]">
-          {hint}
-        </span>
+        {uploading ? (
+          <UploadProgress percent={progress} />
+        ) : (
+          <span className="mt-2 text-sm text-[#69737e] sm:text-[15px]">
+            {hint}
+          </span>
+        )}
       </button>
     </>
   );

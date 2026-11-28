@@ -30,6 +30,8 @@ import { toast } from "sonner";
 import AdminPageHeader from "@/components/AdminPageHeader";
 import CopyModuleDialog from "@/components/CopyModuleDialog";
 import { trpc } from "@/lib/trpc";
+import { useUploadProgress } from "@/lib/uploadProgress";
+import UploadProgress from "@/components/UploadProgress";
 import { useLocation, useSearch } from "@/lib/router";
 import { fileToBase64 } from "@/lib/fileToBase64";
 import {
@@ -638,7 +640,10 @@ function MediaInput({
   value: string;
   onChange: (url: string) => void;
 }) {
-  const upload = trpc.mockTests.uploadMedia.useMutation();
+  const tracking = useUploadProgress();
+  const upload = trpc.mockTests.uploadMedia.useMutation({
+    trpc: tracking.trpc,
+  });
   const inputRef = useRef<HTMLInputElement>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const pick = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -712,6 +717,9 @@ function MediaInput({
                 Upload new
               </button>
             </div>
+            {upload.isPending && (
+              <UploadProgress percent={tracking.progress} />
+            )}
           </div>
         ) : (
           <button
@@ -730,9 +738,13 @@ function MediaInput({
                 ? "Uploading audio…"
                 : "Choose from media or upload"}
             </span>
-            <span className="mt-2 text-xs text-[#747d87]">
-              MP3, M4A, WAV or OGG · Max 60 MB
-            </span>
+            {upload.isPending ? (
+              <UploadProgress percent={tracking.progress} />
+            ) : (
+              <span className="mt-2 text-xs text-[#747d87]">
+                MP3, M4A, WAV or OGG · Max 60 MB
+              </span>
+            )}
           </button>
         )}
         <input

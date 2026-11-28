@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import MediaDropzone from "@/components/MediaDropzone";
+import { useUploadProgress } from "@/lib/uploadProgress";
 import AdminPageHeader from "@/components/AdminPageHeader";
 import AdminFilterDrawer, {
   AdminFilterButton,
@@ -134,7 +135,9 @@ export default function AdminMedia() {
       })),
     },
   ];
+  const tracking = useUploadProgress();
   const upload = trpc.media.upload.useMutation({
+    trpc: tracking.trpc,
     onSuccess: async () => {
       await utils.media.list.invalidate();
       toast.success("File uploaded");
@@ -221,6 +224,7 @@ export default function AdminMedia() {
       <MediaDropzone
         accept={ACCEPT}
         uploading={upload.isPending}
+        progress={tracking.progress}
         onFile={uploadFile}
         noun="file"
         hint="Images up to 10 MB · audio up to 60 MB · video up to 64 MB · PDF, Word, PowerPoint, Excel, TXT or CSV up to 25 MB"
