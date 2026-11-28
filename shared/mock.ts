@@ -220,6 +220,14 @@ export const COMPLETION_TYPES: MockQuestionType[] = [
   "short_answers",
 ];
 
+/**
+ * Completion types that may offer a lettered word list: students drag a letter into each
+ * box instead of writing words.
+ */
+export function hasOptionBox(type: MockQuestionType) {
+  return type === "flow_chart_completion" || type === "summary_completion";
+}
+
 export function choiceSelectionCount(type: MockQuestionType) {
   return CHOICE_SELECTION_COUNTS[type] ?? 0;
 }

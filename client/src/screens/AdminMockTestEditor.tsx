@@ -51,6 +51,7 @@ import {
   READING_TYPE_INSTRUCTIONS,
   seriesModuleTitle,
   choiceSelectionCount,
+  hasOptionBox,
   questionNumberCount,
   isCompletionType,
   isAutoMarkedModule,
@@ -406,8 +407,8 @@ function syncLayoutGroups(
       list.push(
         newQuestion(type, {
           prompt: `${QUESTION_TYPE_LABELS[type]} question`,
-          // A flow chart's new box joins the previous box's option list (A–F).
-          ...(type === "flow_chart_completion" &&
+          // A new box joins the previous box's option list (A–F), if it has one.
+          ...(hasOptionBox(type) &&
             previous?.type === type && { options: [...previous.options] }),
         })
       );
@@ -717,9 +718,7 @@ function MediaInput({
                 Upload new
               </button>
             </div>
-            {upload.isPending && (
-              <UploadProgress percent={tracking.progress} />
-            )}
+            {upload.isPending && <UploadProgress percent={tracking.progress} />}
           </div>
         ) : (
           <button
@@ -1496,30 +1495,37 @@ function CompletionAnswerInput({
  * Start index → length of each run of flow-chart boxes. A run shares one option list;
  * an instruction starts a new run.
  */
-function flowChartGroups(questions: QuestionDraft[]) {
+function optionBoxGroups(questions: QuestionDraft[]) {
   const groups = new Map<number, number>();
   let start = -1;
   questions.forEach((question, index) => {
-    if (question.type !== "flow_chart_completion") {
+    if (!hasOptionBox(question.type)) {
       start = -1;
       return;
     }
-    if (start < 0 || question.instruction.trim()) start = index;
+    if (
+      start < 0 ||
+      questions[start].type !== question.type ||
+      question.instruction.trim()
+    )
+      start = index;
     groups.set(start, (groups.get(start) ?? 0) + 1);
   });
   return groups;
 }
 
 /**
- * Optional A, B, C… box for a flow chart. With options, students drag a letter into
- * each box; without, they write words.
+ * Optional A, B, C… word list for a summary or flow chart. With options, students drag a
+ * letter into each box; without, they write words.
  */
-function FlowChartOptionsEditor({
+function OptionBoxEditor({
+  title,
   firstNumber,
   lastNumber,
   options,
   onChange,
 }: {
+  title: string;
   firstNumber: number;
   lastNumber: number;
   options: string[];
@@ -1529,7 +1535,7 @@ function FlowChartOptionsEditor({
     <div className="space-y-2 rounded-[var(--radius-control)] border border-[var(--admin-border)] p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm font-medium text-[#30363d]">
-          Flow chart Q{firstNumber}
+          {title} Q{firstNumber}
           {lastNumber > firstNumber ? `–${lastNumber}` : ""} · options box
         </span>
         {options.length === 0 ? (
@@ -1594,7 +1600,7 @@ function FlowChartOptionsEditor({
               )}
             </div>
           ))}
-          {options.length < 10 && (
+          {options.length < 16 && (
             <button
               type="button"
               className="text-sm font-medium text-red-600 hover:underline"
@@ -2133,7 +2139,7 @@ function validate(settings: Settings, sections: SectionDraft[]) {
       if ((q.type === "tfng" || q.type === "ynng") && !q.answers[0])
         return `Choose the correct answer for question ${n}.`;
       if (
-        q.type === "flow_chart_completion" &&
+        hasOptionBox(q.type) &&
         q.options.length &&
         q.options.filter(o => o.trim()).length < 2
       )
@@ -2230,7 +2236,16 @@ export default function AdminMockTestEditor() {
       toast.success("Test saved");
       utils.mockTests.list.invalidate();
       utils.mockTests.get.invalidate({ id });
-      if (!testId) navigate(`/admin/ielts/${id}`);
+      utils.mockTestSets.list.invalidate();
+      // Back to wherever the editor was opened from; a tab opened straight on it
+      // has nowhere to go back to, so it gets the test's own list.
+      if (window.history.length > 1) window.history.back();
+      else
+        navigate(
+          existing?.setId
+            ? "/admin/ielts/tests"
+            : `/admin/ielts/${settings?.module ?? "listening"}`
+        );
     },
     onError: err => toast.error(err.message),
   });
@@ -2393,8 +2408,7 @@ export default function AdminMockTestEditor() {
                       prompt: sheet ? `Question ${++seq}` : q.prompt.trim(),
                       options:
                         choiceSelectionCount(q.type) ||
-                        (q.type === "flow_chart_completion" &&
-                          q.options.some(o => o.trim()))
+                        (hasOptionBox(q.type) && q.options.some(o => o.trim()))
                           ? q.options.map(o => o.trim())
                           : null,
                       answers: AUTO_MARKED_TYPES.includes(q.type)
@@ -2599,15 +2613,20 @@ export default function AdminMockTestEditor() {
     const answerKey = section.questions.map((question, questionIndex) => {
       if (!isCompletionType(question.type)) return null;
       const number = questionStartNumber(sections, sIndex, questionIndex);
-      if (question.type === "flow_chart_completion") {
-        const length = flowChartGroups(section.questions).get(questionIndex);
+      if (hasOptionBox(question.type)) {
+        const length = optionBoxGroups(section.questions).get(questionIndex);
         const group = length
           ? section.questions.slice(questionIndex, questionIndex + length)
           : [];
         return (
           <Fragment key={question.key}>
             {length && (
-              <FlowChartOptionsEditor
+              <OptionBoxEditor
+                title={
+                  question.type === "summary_completion"
+                    ? "Summary"
+                    : "Flow chart"
+                }
                 firstNumber={number}
                 lastNumber={number + length - 1}
                 options={question.options}

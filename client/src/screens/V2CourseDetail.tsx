@@ -179,11 +179,11 @@ export default function V2CourseDetail() {
             )}
 
             {facts.length > 0 && (
-              <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-[var(--radius-card)] bg-ink/15 md:grid-cols-4">
+              <dl className="flex flex-wrap gap-px overflow-hidden rounded-[var(--radius-card)] bg-ink/15">
                 {facts.map(fact => (
                   <div
                     key={fact.label}
-                    className="flex flex-col gap-2 bg-sand p-5"
+                    className="flex flex-1 basis-[calc(50%-1px)] flex-col gap-2 bg-sand p-5 md:basis-0"
                   >
                     <dt className="flex items-center gap-2 text-sm text-ink/70">
                       <fact.icon className="h-4 w-4" aria-hidden="true" />
