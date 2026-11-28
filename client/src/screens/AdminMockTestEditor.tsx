@@ -1532,7 +1532,7 @@ function OptionBoxEditor({
   onChange: (options: string[], resetAnswers: boolean) => void;
 }) {
   return (
-    <div className="space-y-2 rounded-[var(--radius-control)] border border-[var(--admin-border)] p-3">
+    <div className="space-y-3 rounded-[var(--radius-control)] border border-[var(--admin-border)] p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm font-medium text-[#30363d]">
           {title} Q{firstNumber}

@@ -196,7 +196,9 @@ export default function ListeningLayoutBuilder({
                   capitals and surrounding punctuation.
                 </p>
                 {group.members.map(member => (
-                  <div key={member.key}>{member.answerKey}</div>
+                  <div key={member.key} className="space-y-4">
+                    {member.answerKey}
+                  </div>
                 ))}
               </div>
             )}
