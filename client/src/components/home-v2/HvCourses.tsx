@@ -5,6 +5,7 @@ import { ArrowButton, DecorSquare, HvButton, Reveal } from "./primitives";
 import { useCourseCards } from "./hooks";
 import { V2 } from "./routes";
 import { useV2Content } from "./useV2Content";
+import HvOfferCountdown from "./HvOfferCountdown";
 import type { CourseCard } from "./data";
 import { responsiveImage } from "@/lib/image";
 
@@ -21,6 +22,7 @@ export function CourseItem({
   /** Load the image straight away (cards on screen at page load). */
   priority?: boolean;
 }) {
+  const { t } = useV2Content();
   const href = course.id > 0 ? V2.course(course.slug || course.id) : V2.courses;
   const [imageFailed, setImageFailed] = useState(false);
   return (
@@ -78,11 +80,23 @@ export function CourseItem({
           {course.description && (
             <p className="line-clamp-2">{course.description}</p>
           )}
+          <HvOfferCountdown
+            endsAt={course.offerEndsAt}
+            label={t("v2_course_offer_label")}
+            compact
+          />
           {(course.price || course.duration) && (
             <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink/70">
               {course.price && (
-                <span className="text-base font-semibold text-ink">
-                  {course.price}
+                <span className="inline-flex items-baseline gap-2">
+                  <span className="text-base font-semibold text-ink">
+                    {course.price}
+                  </span>
+                  {course.originalPrice && (
+                    <s aria-label={`Was ${course.originalPrice}`}>
+                      {course.originalPrice}
+                    </s>
+                  )}
                 </span>
               )}
               {course.duration && (

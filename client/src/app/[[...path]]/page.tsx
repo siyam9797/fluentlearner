@@ -114,6 +114,8 @@ export default async function Page({
       label: CATEGORY_LABELS[course.category] ?? "Course",
       category: course.category,
       price: course.price,
+      originalPrice: course.originalPrice,
+      offerEndsAt: course.offerEndsAt,
       duration: course.duration,
       imageUrl: course.imageUrl,
     })) ?? null;

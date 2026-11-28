@@ -53,6 +53,8 @@ type CourseFormData = {
   duration: string;
   originalPrice: string;
   price: string;
+  /** datetime-local value in the admin's own time zone, "" for no countdown */
+  offerEndsAt: string;
   badge: string;
   badgeColor: string;
   category: "ielts" | "spoken" | "grammar" | "study-abroad" | "other";
@@ -86,6 +88,7 @@ const emptyCourse: CourseFormData = {
   duration: "",
   originalPrice: "",
   price: "",
+  offerEndsAt: "",
   badge: "",
   badgeColor: "bg-red-500",
   category: "ielts",
@@ -108,6 +111,14 @@ const emptyCourse: CourseFormData = {
   isActive: true,
   isFeatured: false,
 };
+
+/** A stored time as a datetime-local input wants it: "2026-12-01T23:59" local time. */
+function toLocalInput(value: Date | string | null | undefined) {
+  if (!value) return "";
+  const date = new Date(value);
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+  return local.toISOString().slice(0, 16);
+}
 
 function generateSlug(text: string): string {
   return text
@@ -384,6 +395,7 @@ export default function AdminCourses({
       duration: course.duration || "",
       originalPrice: course.originalPrice || "",
       price: course.price || "",
+      offerEndsAt: toLocalInput(course.offerEndsAt),
       badge: course.badge || "",
       badgeColor: course.badgeColor || "bg-red-500",
       category: course.category || "ielts",
@@ -496,6 +508,9 @@ export default function AdminCourses({
 
     const data = {
       ...editingCourse,
+      offerEndsAt: editingCourse.offerEndsAt
+        ? new Date(editingCourse.offerEndsAt)
+        : null,
       slug,
       features: featuresText.split("\n").filter(Boolean),
       learningOutcomes: outcomesText.split("\n").filter(Boolean),
@@ -1053,6 +1068,19 @@ export default function AdminCourses({
                                 />
                               </Field>
                             </div>
+                            <Field
+                              label="Offer ends"
+                              hint="The course page counts down to this. Leave empty for no countdown. Prices don't change by themselves when it ends."
+                            >
+                              <Input
+                                type="datetime-local"
+                                value={editingCourse.offerEndsAt}
+                                onChange={e =>
+                                  patchCourse({ offerEndsAt: e.target.value })
+                                }
+                                className="max-w-xs"
+                              />
+                            </Field>
                             <div className="grid gap-4 sm:grid-cols-2">
                               <Field label="Schedule">
                                 <Input
@@ -1142,7 +1170,7 @@ export default function AdminCourses({
                             </Field>
                             <Field
                               label="Intro video (YouTube URL)"
-                              hint="Shown at the top of the course page instead of the image."
+                              hint="Shown on the course page, just before the curriculum."
                             >
                               <Input
                                 value={editingCourse.videoUrl}

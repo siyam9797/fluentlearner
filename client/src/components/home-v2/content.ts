@@ -932,6 +932,11 @@ export const V2_SECTIONS: V2Section[] = [
     fields: [
       text("v2_course_about_title", "About heading", "About this course"),
       text("v2_course_outcomes_title", "Outcomes heading", "What you'll learn"),
+      text(
+        "v2_course_video_title",
+        "Intro video heading",
+        "Course introduction"
+      ),
       text("v2_course_curriculum_title", "Curriculum heading", "Curriculum"),
       text(
         "v2_course_audience_title",
@@ -941,6 +946,7 @@ export const V2_SECTIONS: V2Section[] = [
       text("v2_course_mentor_label", "Mentor label", "Your mentor"),
       text("v2_course_faq_title", "FAQ heading", "Frequently asked questions"),
       text("v2_course_fee_label", "Fee label", "Course fee"),
+      text("v2_course_offer_label", "Offer countdown label", "Offer ends in"),
       text("v2_course_no_price", "Text when no price", "Contact us"),
       text("v2_course_enroll_text", "Enroll button", "Enroll Now"),
       text("v2_course_whatsapp_text", "WhatsApp button", "Ask on WhatsApp"),

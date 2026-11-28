@@ -3,6 +3,7 @@ import { BookOpen, CalendarClock, Check, Clock, Users } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { useLocation } from "@/lib/router";
 import { useV2Content } from "@/components/home-v2/useV2Content";
+import HvOfferCountdown from "@/components/home-v2/HvOfferCountdown";
 import HvLayout, { HvPageHeader } from "@/components/home-v2/HvLayout";
 import HvAccordion from "@/components/home-v2/HvAccordion";
 import HvCTA from "@/components/home-v2/HvCTA";
@@ -165,17 +166,7 @@ export default function V2CourseDetail() {
       <section className="pb-20 pt-12 lg:pb-32 lg:pt-16">
         <div className="mx-auto grid max-w-[1262px] gap-12 px-5 sm:px-8 lg:grid-cols-[1fr_380px] lg:gap-16">
           <div className="flex min-w-0 flex-col gap-14 lg:gap-16">
-            {course.videoUrl ? (
-              <div className="aspect-video overflow-hidden rounded-[var(--radius-card)] bg-ink">
-                <iframe
-                  src={toEmbedUrl(course.videoUrl)}
-                  title={`${title} introduction video`}
-                  className="h-full w-full"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                />
-              </div>
-            ) : course.imageUrl ? (
+            {course.imageUrl && (
               <img
                 {...responsiveImage(
                   course.imageUrl,
@@ -185,7 +176,7 @@ export default function V2CourseDetail() {
                 alt={`${title} course`}
                 className="aspect-[4/3] w-full rounded-[var(--radius-card)] object-cover"
               />
-            ) : null}
+            )}
 
             {facts.length > 0 && (
               <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-[var(--radius-card)] bg-ink/15 md:grid-cols-4">
@@ -217,6 +208,22 @@ export default function V2CourseDetail() {
               <Reveal>
                 <SectionTitle>{t("v2_course_outcomes_title")}</SectionTitle>
                 <CheckList items={outcomes} />
+              </Reveal>
+            )}
+
+            {course.videoUrl && (
+              <Reveal>
+                <SectionTitle>{t("v2_course_video_title")}</SectionTitle>
+                <div className="aspect-video overflow-hidden rounded-[var(--radius-card)] bg-ink">
+                  <iframe
+                    src={toEmbedUrl(course.videoUrl)}
+                    title={`${title} introduction video`}
+                    className="h-full w-full"
+                    loading="lazy"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                  />
+                </div>
               </Reveal>
             )}
 
@@ -299,6 +306,10 @@ export default function V2CourseDetail() {
                   </span>
                 )}
               </div>
+              <HvOfferCountdown
+                endsAt={course.offerEndsAt}
+                label={t("v2_course_offer_label")}
+              />
               {seatsLeft !== null && seatsLeft > 0 && (
                 <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-sm">
                   <span

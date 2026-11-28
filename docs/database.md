@@ -96,3 +96,4 @@ Migrations are the numbered files `server/database/0000_*.sql` … `0021_marketi
 | 0020      | Attempt practice type                                                                       |
 | 0021      | `marketing` role. **Apply before creating a Marketing account**                             |
 | 0022      | Full tests: `mock_test_sets` table and `mock_tests.setId`. **Apply before deploying**       |
+| 0023      | `courses.offerEndsAt` for the offer countdown. **Apply before deploying**                   |

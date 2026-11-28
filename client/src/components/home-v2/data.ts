@@ -10,6 +10,8 @@ export type CourseCard = {
   /** DB category key, used for filtering */
   category: string;
   price: string | null;
+  originalPrice: string | null;
+  offerEndsAt: Date | string | null;
   duration: string | null;
   imageUrl: string | null;
 };
