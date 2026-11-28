@@ -51,6 +51,7 @@ import {
   READING_TYPE_INSTRUCTIONS,
   seriesModuleTitle,
   choiceSelectionCount,
+  hasRichText,
   hasOptionBox,
   questionNumberCount,
   isCompletionType,
@@ -2074,6 +2075,16 @@ function validate(settings: Settings, sections: SectionDraft[]) {
   // A Listening draft can hold audio alone; its questions are added later.
   const listeningDraft =
     settings.module === "listening" && !settings.isPublished;
+  // Likewise a Reading draft can hold passages alone.
+  const hasPassage =
+    settings.module === "reading" && sections.some(s => hasRichText(s.content));
+  if (settings.module === "reading" && settings.isPublished) {
+    const bare = sections.findIndex(
+      s => hasRichText(s.content) && !s.questions.length
+    );
+    if (bare >= 0)
+      return `Passage ${bare + 1} has no questions. Add them before publishing, or switch Published off.`;
+  }
   let n = 0;
   for (const [sectionIndex, section] of sections.entries()) {
     // Part 2's questions take their cue card from the part's rich text.
@@ -2148,7 +2159,11 @@ function validate(settings: Settings, sections: SectionDraft[]) {
         return `Add at least one accepted answer for question ${n}.`;
     }
   }
-  if (!n && !(listeningDraft && sections.some(s => s.audioUrl)))
+  if (
+    !n &&
+    !(listeningDraft && sections.some(s => s.audioUrl)) &&
+    !(hasPassage && !settings.isPublished)
+  )
     return settings.module === "listening"
       ? settings.isPublished
         ? "Add questions before publishing, or switch Published off to save the audio."

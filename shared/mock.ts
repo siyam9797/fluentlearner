@@ -935,7 +935,7 @@ export function practiceTypesInTest(test: PracticeTree) {
 export type ContentStatus = { label: string; done: number; total: number };
 
 /** Rich text with something in it: words or a picture, not just empty tags. */
-const hasRichText = (html: string | null | undefined) =>
+export const hasRichText = (html: string | null | undefined) =>
   !!html &&
   (/<img\b/i.test(html) || !!html.replace(/<[^>]*>|&nbsp;/g, "").trim());
 

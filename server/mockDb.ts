@@ -49,6 +49,7 @@ import {
   practiceQuestionIds,
   questionNumberCount,
   contentStatus,
+  hasRichText,
   practiceTypeInfo,
   practiceTypesInTest,
   questionNumbers,
@@ -431,16 +432,30 @@ export async function copyModuleContent(sourceId: number, targetId: number) {
 
 export async function setTestPublished(testId: number, isPublished: boolean) {
   const database = await db();
-  if (isPublished) await assertListeningHasQuestions(testId);
+  if (isPublished) await assertHasQuestions(testId);
   await database
     .update(mockTests)
     .set({ isPublished })
     .where(eq(mockTests.id, testId));
 }
 
-/** Listening drafts may be saved with audio only, so check before students see one. */
-async function assertListeningHasQuestions(testId: number) {
+/**
+ * Drafts may be saved with only audio (Listening) or only passages (Reading), so check
+ * before students see one.
+ */
+async function assertHasQuestions(testId: number) {
   const test = await getTestTree(testId);
+  if (test?.module === "reading") {
+    if (
+      !test.sections.some(s => s.questions.length) ||
+      test.sections.some(s => hasRichText(s.content) && !s.questions.length)
+    )
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: "Add questions to every passage before publishing",
+      });
+    return;
+  }
   if (test?.module !== "listening") return;
   const incomplete =
     !test.sections.some(s => s.questions.length) ||

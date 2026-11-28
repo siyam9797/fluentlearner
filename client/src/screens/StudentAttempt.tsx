@@ -2315,7 +2315,7 @@ function ExamRunner({ view }: { view: View }) {
         <p className="mt-0.5 whitespace-pre-line text-ink/80">
           {section.instructions
             ? formatInstruction(section.instructions)
-            : `${test.module === "reading" ? "Read the text" : "Listen"} and answer questions ${range}.`}
+            : `${test.module === "reading" ? "Read the text" : "Listen"}${range && ` and answer questions ${range}`}.`}
         </p>
       </div>
 
