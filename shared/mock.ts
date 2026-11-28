@@ -924,6 +924,66 @@ export function practiceTypesInTest(test: PracticeTree) {
   );
 }
 
+export type ContentStatus = { label: string; done: number; total: number };
+
+/** Rich text with something in it: words or a picture, not just empty tags. */
+const hasRichText = (html: string | null | undefined) =>
+  !!html &&
+  (/<img\b/i.test(html) || !!html.replace(/<[^>]*>|&nbsp;/g, "").trim());
+
+/**
+ * What the admin still has to add to a module: Listening audio, Reading passages, the
+ * Writing Task 1 graph or Speaking questions. null when the module needs none of these
+ * (General Training Writing is a letter; answer sheets use the student's book).
+ */
+export function contentStatus(
+  test: { module: string; variant: string; format: string },
+  sections: {
+    content: string | null;
+    imageUrl: string | null;
+    audioUrl: string | null;
+    questions: { prompt: string; audioUrl?: string | null }[];
+  }[]
+): ContentStatus | null {
+  const count = (label: string, total: number, done: boolean[]) => ({
+    label,
+    done: Math.min(total, done.filter(Boolean).length),
+    total,
+  });
+  if (test.module === "listening")
+    return count(
+      "Audio",
+      4,
+      sections.map(s => !!s.audioUrl)
+    );
+  if (test.format === "answer_sheet") return null;
+  if (test.module === "reading")
+    return count(
+      "Passages",
+      3,
+      sections.map(s => hasRichText(s.content) || !!s.imageUrl)
+    );
+  if (test.module === "writing") {
+    if (test.variant === "general") return null;
+    const task1 = sections[0];
+    return count("Graph", 1, [
+      !!task1?.imageUrl || /<img\b/i.test(task1?.content ?? ""),
+    ]);
+  }
+  if (test.module === "speaking")
+    return count(
+      "Speaking parts",
+      3,
+      // Part 2's question is its cue card, written as the part's text.
+      sections.map((s, index) =>
+        index === 1
+          ? hasRichText(s.content)
+          : s.questions.some(q => q.prompt.trim() || q.audioUrl)
+      )
+    );
+  return null;
+}
+
 /** How many question numbers these take: "choose two" is one question but two numbers. */
 export function questionNumberCount(questions: { type: MockQuestionType }[]) {
   return questions.reduce(

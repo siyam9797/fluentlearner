@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import AdminPageHeader from "@/components/AdminPageHeader";
 import AdminActionsMenu from "@/components/AdminActionsMenu";
 import { trpc } from "@/lib/trpc";
+import ContentIndicator from "@/components/ContentIndicator";
 import { useLocation, useSearch } from "@/lib/router";
 import {
   BOOK_SERIES,
@@ -198,10 +199,6 @@ export default function AdminFullTests() {
                     onClick={() => toggleGroup(group.key)}
                     className="group flex w-full items-center gap-3 py-3 text-left"
                   >
-                    <ChevronDown
-                      aria-hidden
-                      className={`h-4 w-4 shrink-0 text-[var(--admin-body)] transition-transform ${open ? "" : "-rotate-90"}`}
-                    />
                     <span className="min-w-0 flex-1 truncate text-lg font-semibold text-[var(--admin-heading)] transition-colors group-hover:text-[var(--admin-primary)]">
                       {group.title}
                     </span>
@@ -213,10 +210,17 @@ export default function AdminFullTests() {
                         · {filled} of {modules.length} modules have questions
                       </span>
                     </span>
+                    <ChevronDown
+                      aria-hidden
+                      className={`h-4 w-4 shrink-0 text-[var(--admin-body)] transition-transform ${open ? "" : "-rotate-90"}`}
+                    />
                   </button>
                 </h2>
                 {open && (
-                  <div id={`book-${group.key}`} className="space-y-4 pb-5 pt-4">
+                  <div
+                    id={`book-${group.key}`}
+                    className="admin-list-card mb-5 mt-1 divide-y divide-[var(--admin-border)] px-5 sm:px-6"
+                  >
                     {group.sets.map(set => {
                       const done = set.modules.filter(
                         m => m.questionCount > 0
@@ -226,22 +230,17 @@ export default function AdminFullTests() {
                         0
                       );
                       return (
-                        <section
-                          key={set.id}
-                          className="admin-list-card p-5 sm:p-6"
-                        >
-                          <div className="mb-4 flex items-start justify-between gap-4">
-                            <div className="min-w-0">
+                        <section key={set.id} className="py-3">
+                          <div className="flex items-center justify-between gap-4">
+                            <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
                               <h3 className="text-lg font-semibold text-[var(--admin-heading)]">
                                 {group.book && set.testNumber
                                   ? `Test ${set.testNumber}`
                                   : set.title}
                               </h3>
-                              <div className="mt-2 flex flex-wrap items-center gap-3">
-                                <span className="text-sm text-[var(--admin-body)]">
-                                  {done} of 4 modules have questions
-                                </span>
-                              </div>
+                              <span className="text-sm text-[var(--admin-body)]">
+                                {done} of 4 modules have questions
+                              </span>
                             </div>
                             <AdminActionsMenu
                               label={`Actions for ${set.title}`}
@@ -273,59 +272,54 @@ export default function AdminFullTests() {
                             </AdminActionsMenu>
                           </div>
 
-                          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                          {/* No boxes inside the test's box: modules are plain columns. */}
+                          <div className="-mx-3 grid gap-1 sm:grid-cols-2 lg:grid-cols-4">
                             {set.modules.map(m => {
                               const Icon = MODULE_ICONS[m.module];
                               const empty = m.questionCount === 0;
                               return (
-                                <div
+                                <button
                                   key={m.module}
-                                  className="flex flex-col rounded-[var(--radius-control)] bg-[var(--admin-background)]"
+                                  type="button"
+                                  disabled={!m.testId}
+                                  onClick={() =>
+                                    m.testId &&
+                                    navigate(`/admin/ielts/${m.testId}`)
+                                  }
+                                  className="group flex flex-col items-start gap-2 rounded-[var(--radius-control)] p-3 text-left transition-colors hover:bg-[var(--admin-background)] disabled:opacity-50"
                                 >
-                                  <button
-                                    type="button"
-                                    disabled={!m.testId}
-                                    onClick={() =>
-                                      m.testId &&
-                                      navigate(`/admin/ielts/${m.testId}`)
-                                    }
-                                    className="group flex flex-1 flex-col rounded-[var(--radius-control)] p-4 text-left transition-transform hover:-translate-y-0.5 disabled:opacity-50"
-                                  >
-                                    <span className="flex items-center justify-between gap-2">
-                                      <span className="flex items-center gap-2 font-medium text-[var(--admin-heading)]">
-                                        <Icon className="h-4 w-4" />
-                                        {MODULE_LABELS[m.module]}
-                                      </span>
-                                      <span className="inline-flex items-center gap-1.5 text-xs text-[var(--admin-body)]">
+                                  <span className="flex items-center gap-2 font-medium text-[var(--admin-heading)]">
+                                    <Icon className="h-4 w-4" />
+                                    {MODULE_LABELS[m.module]}
+                                    {/* Drafts are the usual case, so only published ones are marked. */}
+                                    {m.isPublished && (
+                                      <span className="inline-flex items-center gap-1.5 text-xs font-normal text-[var(--admin-body)]">
                                         <span
                                           aria-hidden
-                                          className="h-1.5 w-1.5 rounded-full"
-                                          style={{
-                                            background: m.isPublished
-                                              ? "var(--admin-success)"
-                                              : "var(--admin-border)",
-                                          }}
+                                          className="h-1.5 w-1.5 rounded-full bg-[var(--admin-success)]"
                                         />
-                                        {m.isPublished ? "Published" : "Draft"}
+                                        Published
                                       </span>
+                                    )}
+                                  </span>
+                                  {!empty && (
+                                    <span className="text-sm text-[var(--admin-body)]">
+                                      {m.questionCount} question
+                                      {m.questionCount === 1 ? "" : "s"}
                                     </span>
-                                    <span className="mt-3 text-sm text-[var(--admin-body)]">
-                                      {empty
-                                        ? "No questions yet"
-                                        : `${m.questionCount} question${m.questionCount === 1 ? "" : "s"}`}
-                                    </span>
-                                    <span className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-[var(--admin-primary)]">
-                                      {empty ? (
-                                        <>
-                                          <Plus className="h-4 w-4" /> Add
-                                          questions
-                                        </>
-                                      ) : (
-                                        "Edit questions"
-                                      )}
-                                    </span>
-                                  </button>
-                                </div>
+                                  )}
+                                  <ContentIndicator status={m.content} />
+                                  <span className="mt-auto inline-flex items-center gap-1 text-sm font-semibold text-[var(--admin-primary)]">
+                                    {empty ? (
+                                      <>
+                                        <Plus className="h-4 w-4" /> Add
+                                        questions
+                                      </>
+                                    ) : (
+                                      "Edit questions"
+                                    )}
+                                  </span>
+                                </button>
                               );
                             })}
                           </div>

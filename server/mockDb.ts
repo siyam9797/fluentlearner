@@ -48,6 +48,7 @@ import {
   overallFromCriteria,
   practiceQuestionIds,
   questionNumberCount,
+  contentStatus,
   practiceTypeInfo,
   practiceTypesInTest,
   questionNumbers,
@@ -119,9 +120,25 @@ export async function listTestsWithStats() {
     .select()
     .from(mockTests)
     .orderBy(asc(mockTests.sortOrder), desc(mockTests.createdAt));
-  const questionTypes = await database
-    .select({ testId: mockQuestions.testId, type: mockQuestions.type })
+  const questions = await database
+    .select({
+      testId: mockQuestions.testId,
+      sectionId: mockQuestions.sectionId,
+      type: mockQuestions.type,
+      prompt: mockQuestions.prompt,
+      audioUrl: mockQuestions.audioUrl,
+    })
     .from(mockQuestions);
+  const sections = await database
+    .select({
+      id: mockSections.id,
+      testId: mockSections.testId,
+      content: mockSections.content,
+      imageUrl: mockSections.imageUrl,
+      audioUrl: mockSections.audioUrl,
+    })
+    .from(mockSections)
+    .orderBy(asc(mockSections.sortOrder), asc(mockSections.id));
   const attemptCounts = await database
     .select({
       testId: mockAttempts.testId,
@@ -133,7 +150,16 @@ export async function listTestsWithStats() {
   return tests.map(test => ({
     ...test,
     questionCount: questionNumberCount(
-      questionTypes.filter(q => q.testId === test.id)
+      questions.filter(q => q.testId === test.id)
+    ),
+    content: contentStatus(
+      test,
+      sections
+        .filter(section => section.testId === test.id)
+        .map(section => ({
+          ...section,
+          questions: questions.filter(q => q.sectionId === section.id),
+        }))
     ),
     attemptCount: Number(
       attemptCounts.find(a => a.testId === test.id)?.total ?? 0
@@ -472,6 +498,7 @@ export async function listTestSets() {
             testId: test.id,
             isPublished: test.isPublished,
             questionCount: test.questionCount,
+            content: test.content,
             attemptCount: test.attemptCount,
           }
         : {
@@ -479,6 +506,7 @@ export async function listTestSets() {
             testId: null,
             isPublished: false,
             questionCount: 0,
+            content: null,
             attemptCount: 0,
           };
     }),

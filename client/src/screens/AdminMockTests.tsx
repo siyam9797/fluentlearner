@@ -31,6 +31,7 @@ import AdminPagination, {
 import { type AdminListView } from "@/components/AdminViewToggle";
 import { Switch } from "@/components/ui/switch";
 import { trpc } from "@/lib/trpc";
+import ContentIndicator from "@/components/ContentIndicator";
 import { Link, useLocation, useSearch } from "@/lib/router";
 import {
   BOOK_SERIES,
@@ -438,6 +439,7 @@ export default function AdminMockTests({ module }: { module: MockModule }) {
                         {test.questionCount} question
                         {test.questionCount === 1 ? "" : "s"}
                       </span>
+                      <ContentIndicator status={test.content} />
                       <span className="inline-flex items-center gap-1">
                         Attempts: {attempts(test)}
                       </span>
@@ -493,6 +495,10 @@ export default function AdminMockTests({ module }: { module: MockModule }) {
                         </td>
                         <td className="px-4 py-3 text-gray-600">
                           {test.questionCount}
+                          <ContentIndicator
+                            status={test.content}
+                            className="mt-1 flex whitespace-nowrap"
+                          />
                         </td>
                         <td className="px-4 py-3 text-gray-600">
                           {attempts(test)}
