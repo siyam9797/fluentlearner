@@ -46,6 +46,7 @@ import {
   bookSeries,
   bookTitle,
   CHOICE_SELECTION_COUNTS,
+  questionNumberCount,
   FIXED_CHOICES,
   MODULE_LABELS,
   countWords,
@@ -206,7 +207,7 @@ function ExamAudioPlayer({
   };
 
   return (
-    <div className="mt-5 overflow-hidden rounded-[var(--radius-card)] bg-ink text-white">
+    <div className="overflow-hidden rounded-[4px] border border-ink/20 bg-[#f1f2ec]">
       <audio
         ref={audio}
         src={src}
@@ -222,12 +223,12 @@ function ExamAudioPlayer({
         }}
         onEnded={finish}
       />
-      <div className="flex flex-wrap items-center gap-4 p-4 sm:p-5">
+      <div className="flex flex-wrap items-center gap-3 px-3 py-2">
         <button
           type="button"
           onClick={start}
           disabled={state !== "ready"}
-          className="flex h-12 w-12 flex-none items-center justify-center rounded-full bg-brand-red transition-colors hover:bg-brand-red-light disabled:opacity-50"
+          className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-ink text-white disabled:opacity-40"
           aria-label="Play the recording"
         >
           {state === "done" ? (
@@ -238,10 +239,10 @@ function ExamAudioPlayer({
         </button>
         <div className="min-w-[180px] flex-1">
           <p className="flex items-center gap-2 font-medium">
-            <Volume2 className="h-4 w-4 text-brand-red-light" />
+            <Volume2 className="h-4 w-4" />
             Listening audio
           </p>
-          <p className="mt-1 text-sm text-white/60" role="status">
+          <p className="text-sm text-ink/60" role="status">
             {state === "playing"
               ? "Playing — the recording can't be paused"
               : state === "done"
@@ -250,9 +251,9 @@ function ExamAudioPlayer({
           </p>
         </div>
       </div>
-      <div className="h-1 bg-white/10">
+      <div className="h-1 bg-ink/10">
         <div
-          className="h-full bg-brand-red transition-[width]"
+          className="h-full bg-ink transition-[width]"
           style={{ width: `${(state === "done" ? 1 : progress) * 100}%` }}
         />
       </div>
@@ -1014,7 +1015,7 @@ function ListeningQuestionLayout({
     : null;
 
   return (
-    <div className="overflow-hidden rounded-[var(--radius-card)] bg-[var(--student-card)] text-[17px] leading-8">
+    <div className="overflow-hidden text-[17px] leading-8">
       {/* One line per instruction line; blank lines close up instead of adding a gap. */}
       {layoutInstructions.map(question => (
         <div
@@ -1637,6 +1638,28 @@ function SpeakingExam({
  * the task on the left and the answer on the right (with a draggable divider), and the
  * parts along the bottom.
  */
+/** Two panes with a draggable divider; `split` is the left pane's width in percent. */
+function useSplit() {
+  const [split, setSplit] = useState(50);
+  const splitRef = useRef<HTMLDivElement>(null);
+  const startDrag = (event: ReactPointerEvent) => {
+    event.preventDefault();
+    const move = (e: PointerEvent) => {
+      const box = splitRef.current?.getBoundingClientRect();
+      if (!box) return;
+      const percent = ((e.clientX - box.left) / box.width) * 100;
+      setSplit(Math.min(75, Math.max(25, percent)));
+    };
+    const stop = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", stop);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", stop);
+  };
+  return { split, splitRef, startDrag };
+}
+
 function WritingExam({
   view,
   sectionIndex,
@@ -1665,25 +1688,7 @@ function WritingExam({
   const question = section.questions.find(q => q.type === "writing");
   const value = question ? (answers[question.id]?.response ?? "") : "";
   const words = countWords(value);
-  // Width of the task pane, in percent of the split.
-  const [split, setSplit] = useState(50);
-  const splitRef = useRef<HTMLDivElement>(null);
-
-  const startDrag = (event: ReactPointerEvent) => {
-    event.preventDefault();
-    const move = (e: PointerEvent) => {
-      const box = splitRef.current?.getBoundingClientRect();
-      if (!box) return;
-      const percent = ((e.clientX - box.left) / box.width) * 100;
-      setSplit(Math.min(75, Math.max(25, percent)));
-    };
-    const stop = () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", stop);
-    };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", stop);
-  };
+  const { split, splitRef, startDrag } = useSplit();
 
   const partWords = (index: number) =>
     test.sections[index].questions
@@ -1865,6 +1870,10 @@ function ExamRunner({ view }: { view: View }) {
   const [saveState, setSaveState] = useState<
     "saved" | "dirty" | "saving" | "error"
   >("saved");
+  // The question the footer points at, and the ones the student marked to come back to.
+  const [currentId, setCurrentId] = useState<number | null>(null);
+  const [review, setReview] = useState<ReadonlySet<number>>(new Set());
+  const { split, splitRef, startDrag } = useSplit();
   const dirty = useRef(new Set<number>());
   const answersRef = useRef(answers);
   answersRef.current = answers;
@@ -2016,6 +2025,7 @@ function ExamRunner({ view }: { view: View }) {
       s.questions.some(x => x.id === q.id)
     );
     setSectionIndex(index);
+    setCurrentId(q.id);
     requestAnimationFrame(() =>
       document
         .getElementById(`question-${q.id}`)
@@ -2253,96 +2263,65 @@ function ExamRunner({ view }: { view: View }) {
   const scriptedListening =
     test.module === "listening" && !section.audioUrl && !!section.content;
 
+  const current =
+    section.questions.find(q => q.id === currentId) ?? section.questions[0];
+  const currentIndex = current
+    ? allQuestions.findIndex(q => q.id === current.id)
+    : -1;
+  // Typing or clicking inside a question makes it the current one.
+  const follow = (event: { target: EventTarget }) => {
+    const id = (event.target as HTMLElement)
+      .closest('[id^="question-"]')
+      ?.id.slice("question-".length);
+    if (id) setCurrentId(Number(id));
+  };
+  const first = section.questions[0];
+  const last = section.questions.at(-1);
+  const range =
+    first && last
+      ? `${numbers.get(first.id)}–${numbers.get(last.id)! + questionNumberCount([last]) - 1}`
+      : "";
+
+  const diagram = section.imageUrl &&
+    !displayedQuestions.some(q => LABELING_TYPES.includes(q.type)) && (
+      // A Reading diagram is otherwise shown with its labeling questions.
+      <img
+        src={section.imageUrl}
+        alt="Task visual"
+        className="mb-6 max-h-[420px] max-w-full rounded"
+      />
+    );
+  const passage = section.content && test.module !== "listening" && (
+    <SectionContent content={section.content} renderText={passageText} />
+  );
+  const banner = sectionIndex === 0 && test.format === "answer_sheet" && (
+    <div className="mb-6 [&>div]:mt-0">
+      <BookBanner test={test} />
+    </div>
+  );
+
   return (
-    <div className="pb-40">
-      {/* Exam bar */}
-      <div className="sticky top-0 z-40 border-b border-ink/10 bg-cream/95 backdrop-blur">
-        <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-          <div className="min-w-0 flex-1">
-            <p className="text-xs uppercase tracking-[0.14em] text-ink/60">
-              {MODULE_LABELS[test.module]} ·{" "}
-              {attempt.mode === "exam"
-                ? "Exam"
-                : (practiceTypeInfo(attempt.practiceType)?.label ?? "Practice")}
-            </p>
-            <h1 className="truncate text-lg">{test.title}</h1>
-          </div>
-          <span
-            className="text-sm text-ink/60"
-            role="status"
-            aria-live="polite"
-          >
-            {saveState === "saving"
-              ? "Saving…"
-              : saveState === "dirty"
-                ? "Unsaved changes"
-                : saveState === "error"
-                  ? "Offline — will retry"
-                  : "All answers saved"}
-          </span>
-          {remaining !== null && (
-            <span
-              className={cn(
-                "flex items-center gap-2 rounded-full px-4 py-2 font-mono text-lg font-semibold",
-                lowTime ? "bg-brand-red text-white" : "bg-ink text-white"
-              )}
-              role="timer"
-              aria-label={`Time remaining ${clock(remaining)}`}
-            >
-              <Clock className="h-4 w-4" aria-hidden="true" />
-              {clock(remaining)}
-            </span>
-          )}
-          <button
-            type="button"
-            onClick={confirmSubmit}
-            disabled={submitting}
-            className="hv-btn hv-btn-red py-3"
-          >
-            <span className="hv-btn-label">
-              <span>{submitting ? "Submitting…" : "Submit"}</span>
-              <span aria-hidden="true">Submit</span>
-            </span>
-          </button>
-        </div>
-        {test.sections.length > 1 && (
-          <div className="mx-auto flex max-w-[1400px] gap-2 overflow-x-auto px-4 pb-3">
-            {test.sections.map((s, i) => (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => setSectionIndex(i)}
-                className={cn(
-                  "whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium",
-                  i === sectionIndex
-                    ? "bg-ink text-white"
-                    : "bg-sand hover:bg-[#dedbd0]"
-                )}
-              >
-                {s.title}
-              </button>
-            ))}
-          </div>
-        )}
+    <div className="flex min-h-dvh flex-col bg-white lg:h-dvh">
+      <ExamHeader
+        view={view}
+        remaining={remaining}
+        lowTime={lowTime}
+        saveState={saveState}
+      />
+
+      {/* Part instructions */}
+      <div className="border-b border-ink/15 bg-[#f1f2ec] px-4 py-3">
+        <p className="font-bold">Part {sectionIndex + 1}</p>
+        <p className="mt-0.5 whitespace-pre-line text-ink/80">
+          {section.instructions
+            ? formatInstruction(section.instructions)
+            : `${test.module === "reading" ? "Read the text" : "Listen"} and answer questions ${range}.`}
+        </p>
       </div>
 
-      <div className="mx-auto max-w-[1400px] px-4 pt-8">
-        {sectionIndex === 0 && <BookBanner test={test} />}
-        <h2
-          className={cn(
-            "text-[28px]",
-            sectionIndex === 0 && test.format === "answer_sheet" && "mt-8"
-          )}
-        >
-          {section.title}
-        </h2>
-        {section.instructions && (
-          <p className="mt-2 whitespace-pre-line text-ink/70">
-            {formatInstruction(section.instructions)}
-          </p>
-        )}
-        {section.audioUrl &&
-          (attempt.mode === "exam" ? (
+      {section.audioUrl && (
+        <div className="border-b border-ink/15 px-4 py-2">
+          {attempt.mode === "exam" ? (
             <ExamAudioPlayer
               key={section.id}
               src={section.audioUrl}
@@ -2354,137 +2333,172 @@ function ExamRunner({ view }: { view: View }) {
               }
             />
           ) : (
-            <div className="mt-5 rounded-[var(--radius-control)] bg-sand p-4">
-              <audio
-                controls
-                preload="auto"
-                src={section.audioUrl}
-                className="w-full"
-                controlsList="nodownload noplaybackrate"
-              />
-            </div>
-          ))}
-        {scriptedListening && (
-          <ScriptedAudioPlayer
-            key={section.id}
-            text={section.content!}
-            exam={attempt.mode === "exam"}
-          />
-        )}
-        {sideBySide ? (
-          <div className="mt-6 grid gap-8 lg:grid-cols-2">
-            <div className="lg:sticky lg:top-40 lg:max-h-[calc(100vh-200px)] lg:self-start lg:overflow-y-auto rounded-[var(--radius-card)] bg-[var(--student-card)] p-6 lg:p-8">
-              {/* A Reading diagram is shown with its labeling questions instead. */}
-              {section.imageUrl &&
-                !displayedQuestions.some(q =>
-                  LABELING_TYPES.includes(q.type)
-                ) && (
-                  <img
-                    src={section.imageUrl}
-                    alt="Task visual"
-                    className="mb-6 w-full rounded"
-                  />
-                )}
-              {section.content && test.module !== "listening" && (
-                <SectionContent
-                  content={section.content}
-                  renderText={passageText}
-                />
-              )}
-            </div>
-            {questionsBlock}
-          </div>
-        ) : (
-          <div
-            className={cn(
-              "mt-6",
-              test.module === "listening" && test.format === "full"
-                ? "max-w-[1400px]"
-                : "max-w-[860px]"
-            )}
-          >
-            {section.content && test.module !== "listening" && (
-              <SectionContent
-                content={section.content}
-                renderText={passageText}
-                className="mb-8 rounded-[var(--radius-card)] bg-[var(--student-card)] p-6"
-              />
-            )}
-            {section.imageUrl &&
-              !displayedQuestions.some(q =>
-                LABELING_TYPES.includes(q.type)
-              ) && (
-                <img
-                  src={section.imageUrl}
-                  alt=""
-                  className="mb-8 max-h-[420px] rounded"
-                />
-              )}
-            {questionsBlock}
-          </div>
-        )}
-
-        <div className="mt-12 flex justify-between gap-3">
-          <button
-            type="button"
-            disabled={sectionIndex === 0}
-            onClick={() => {
-              setSectionIndex(i => i - 1);
-              window.scrollTo({ top: 0 });
-            }}
-            className="rounded-full border border-ink/20 px-5 py-2.5 disabled:opacity-30"
-          >
-            ← Previous
-          </button>
-          {sectionIndex < test.sections.length - 1 ? (
-            <button
-              type="button"
-              onClick={() => {
-                setSectionIndex(i => i + 1);
-                window.scrollTo({ top: 0 });
-              }}
-              className="rounded-full bg-ink px-5 py-2.5 text-white"
-            >
-              Next →
-            </button>
-          ) : (
-            <HvActionButton
-              onClick={confirmSubmit}
-              variant="red"
-              size="sm"
-              className="rounded-full"
-            >
-              Finish & submit
-            </HvActionButton>
+            <audio
+              key={section.id}
+              controls
+              preload="auto"
+              src={section.audioUrl}
+              className="w-full"
+              controlsList="nodownload noplaybackrate"
+            />
           )}
         </div>
+      )}
+
+      <div
+        ref={splitRef}
+        className="flex min-h-0 flex-1 flex-col lg:flex-row"
+        style={{ ["--task-width" as string]: `${split}%` }}
+      >
+        {sideBySide && (
+          <>
+            <section
+              key={`passage-${section.id}`}
+              aria-label="Passage"
+              onClickCapture={follow}
+              onFocusCapture={follow}
+              className="min-h-0 overflow-y-auto px-6 py-6 lg:w-[var(--task-width)] lg:flex-none lg:px-8"
+            >
+              {banner}
+              {diagram}
+              {passage}
+            </section>
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Resize passage and questions"
+              onPointerDown={startDrag}
+              className="hidden w-2 flex-none cursor-col-resize items-center justify-center border-x border-ink/15 bg-[#f1f2ec] lg:flex"
+            >
+              <span className="h-8 w-0.5 rounded bg-ink/30" />
+            </div>
+          </>
+        )}
+        <section
+          key={`questions-${section.id}`}
+          aria-label="Questions"
+          onClickCapture={follow}
+          onFocusCapture={follow}
+          className="min-h-0 min-w-0 flex-1 overflow-y-auto px-6 py-6 lg:px-8"
+        >
+          {!sideBySide && (
+            <>
+              {banner}
+              {passage && <div className="mb-8">{passage}</div>}
+              {diagram}
+            </>
+          )}
+          {scriptedListening && (
+            <div className="mb-6">
+              <ScriptedAudioPlayer
+                key={section.id}
+                text={section.content!}
+                exam={attempt.mode === "exam"}
+              />
+            </div>
+          )}
+          {questionsBlock}
+        </section>
       </div>
 
-      {/* Question navigator */}
+      {/* Parts and question numbers */}
       <nav
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/10 bg-cream/95 backdrop-blur"
         aria-label="Questions"
+        className="sticky bottom-0 flex items-center gap-3 border-t border-ink/15 bg-[#f1f2ec] px-4 py-2"
       >
-        <div className="mx-auto flex max-w-[1400px] items-center gap-3 overflow-x-auto px-4 py-3">
-          <span className="whitespace-nowrap text-sm text-ink/60">
-            {allQuestions.length - unanswered}/{allQuestions.length} answered
-          </span>
-          {allQuestions.map(q => (
-            <button
-              key={q.id}
-              type="button"
-              onClick={() => jumpTo(q)}
-              aria-label={`Question ${questionNumberLabel(q, numbers.get(q.id)!)}${isAnswered(q) ? ", answered" : ""}`}
-              className={cn(
-                "h-8 min-w-8 flex-none rounded-[7px] px-2 text-sm font-medium",
-                isAnswered(q)
-                  ? "bg-ink text-white"
-                  : "border border-ink/25 bg-white"
-              )}
-            >
-              {questionNumberLabel(q, numbers.get(q.id)!)}
-            </button>
-          ))}
+        <label className="flex flex-none cursor-pointer items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="h-4 w-4 accent-ink"
+            disabled={!current}
+            checked={!!current && review.has(current.id)}
+            onChange={() => {
+              if (!current) return;
+              const next = new Set(review);
+              if (!next.delete(current.id)) next.add(current.id);
+              setReview(next);
+            }}
+          />
+          Review
+        </label>
+        <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-1">
+          {test.sections.map((s, partIndex) =>
+            partIndex === sectionIndex ? (
+              <div key={s.id} className="flex flex-none items-center gap-1">
+                <span className="mr-1 text-sm font-bold">
+                  Part {partIndex + 1}
+                </span>
+                {s.questions.map(q => {
+                  const label = questionNumberLabel(q, numbers.get(q.id)!);
+                  return (
+                    <button
+                      key={q.id}
+                      type="button"
+                      onClick={() => jumpTo(q)}
+                      aria-current={q.id === current?.id ? "step" : undefined}
+                      aria-label={`Question ${label}${isAnswered(q) ? ", answered" : ""}${review.has(q.id) ? ", marked for review" : ""}`}
+                      className={cn(
+                        "h-8 min-w-8 flex-none border-t-[3px] bg-white px-2 text-sm",
+                        isAnswered(q)
+                          ? "border-t-green-600"
+                          : "border-t-ink/20",
+                        review.has(q.id) ? "rounded-full" : "rounded-[2px]",
+                        q.id === current?.id &&
+                          "font-bold ring-2 ring-inset ring-blue-600"
+                      )}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <button
+                key={s.id}
+                type="button"
+                disabled={!s.questions.length}
+                onClick={() => jumpTo(s.questions[0])}
+                className="flex-none rounded-[4px] px-3 py-2 text-sm hover:bg-white/70 disabled:opacity-40"
+              >
+                Part {partIndex + 1}
+                <span className="ml-2 text-ink/60">
+                  {questionNumberCount(s.questions.filter(isAnswered))} of{" "}
+                  {questionNumberCount(s.questions)}
+                </span>
+              </button>
+            )
+          )}
+        </div>
+        <div className="flex flex-none items-center gap-2">
+          <button
+            type="button"
+            disabled={currentIndex <= 0}
+            onClick={() => jumpTo(allQuestions[currentIndex - 1])}
+            className="flex h-10 w-10 items-center justify-center rounded-[4px] bg-ink text-white disabled:opacity-30"
+            aria-label="Previous question"
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </button>
+          <button
+            type="button"
+            disabled={
+              currentIndex < 0 || currentIndex === allQuestions.length - 1
+            }
+            onClick={() => jumpTo(allQuestions[currentIndex + 1])}
+            className="flex h-10 w-10 items-center justify-center rounded-[4px] bg-ink text-white disabled:opacity-30"
+            aria-label="Next question"
+          >
+            <ArrowRight className="h-5 w-5" />
+          </button>
+          <button
+            type="button"
+            onClick={confirmSubmit}
+            disabled={submitting}
+            className="flex h-10 items-center gap-2 rounded-[4px] bg-brand-red px-4 text-sm font-semibold text-white disabled:opacity-60"
+          >
+            <Check className="h-4 w-4" />
+            {submitting ? "Submitting…" : "Submit"}
+          </button>
         </div>
       </nav>
     </div>
