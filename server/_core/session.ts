@@ -11,6 +11,8 @@ type SessionPayload =
   | { authType: "app"; userId: number; pv?: string }
   | { authType: "local"; email: string; name: string };
 
+const ACTIVITY_MS = 60_000;
+
 /** Changes whenever the password does, so changing or resetting it ends every other session. */
 function passwordFingerprint(passwordHash: string) {
   return createHash("sha256").update(passwordHash).digest("hex").slice(0, 16);
@@ -110,9 +112,13 @@ class SessionService {
     if (!user || !user.isActive) throw ForbiddenError("User not found");
     if (session.pv && session.pv !== passwordFingerprint(user.passwordHash))
       throw ForbiddenError("Password changed; sign in again");
-    const signedInAt = new Date();
-    await db.updateAppUserLastSignedIn(user.id, signedInAt);
-    return db.appUserToAuthUser({ ...user, lastSignedIn: signedInAt });
+    // lastSignedIn means "last active". Once a minute is enough; a page makes many requests.
+    let lastSignedIn = user.lastSignedIn;
+    if (!lastSignedIn || Date.now() - lastSignedIn.getTime() >= ACTIVITY_MS) {
+      lastSignedIn = new Date();
+      await db.updateAppUserLastSignedIn(user.id, lastSignedIn);
+    }
+    return db.appUserToAuthUser({ ...user, lastSignedIn });
   }
 }
 

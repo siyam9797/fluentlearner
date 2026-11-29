@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, useEffect } from "react";
 import { Check, Copy, KeyRound, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import AdminPageHeader from "@/components/AdminPageHeader";
@@ -22,24 +22,37 @@ function randomPassword() {
   return Array.from(bytes, byte => chars[byte % chars.length]).join("");
 }
 
-export default function AdminUserCreate() {
+export default function AdminUserCreate({ students }: { students?: boolean }) {
   const { user, loading } = useAuth();
   const utils = trpc.useUtils();
   const mayCreateUsers = canCreateUsers(user?.role);
   const staffOnly = user?.role === "staff";
+  // Students → "New student" has no role to choose; Management → "New user" offers the others.
+  // Staff add students and mentors from one form, so they keep the choice.
+  const studentOnly = !staffOnly && !!students;
+  const assignableRoles = creatableRoles(user?.role).filter(
+    role => staffOnly || role !== "student"
+  );
+  const defaultRole: AppRole = studentOnly || staffOnly ? "student" : "staff";
   const [form, setForm] = useState<{
     name: string;
     email: string;
     password: string;
     role: AppRole;
-  }>({ name: "", email: "", password: randomPassword(), role: "student" });
+  }>({ name: "", email: "", password: randomPassword(), role: defaultRole });
   const [created, setCreated] = useState<{
     email: string;
     password: string;
     role: AppRole;
   } | null>(null);
 
-  const assignableRoles = creatableRoles(user?.role);
+  // The signed-in user (and so the default role) can arrive after the first render.
+  useEffect(() => {
+    setForm(current => ({ ...current, role: defaultRole }));
+  }, [defaultRole]);
+  const list = studentOnly
+    ? { label: "Students", href: "/admin/students" }
+    : { label: "Management", href: "/admin/users" };
   const create = trpc.users.create.useMutation({
     onSuccess: () => {
       setCreated({
@@ -73,7 +86,7 @@ export default function AdminUserCreate() {
       name: "",
       email: "",
       password: randomPassword(),
-      role: "student",
+      role: defaultRole,
     });
   };
 
@@ -95,10 +108,14 @@ export default function AdminUserCreate() {
   return (
     <div className="admin-standard-page mx-auto min-h-screen w-full max-w-[1100px] px-6 py-10 sm:px-10 lg:px-12 lg:py-12">
       <AdminPageHeader
-        title={staffOnly ? "Add student or mentor" : "New user"}
-        parent={
-          staffOnly ? undefined : { label: "Users", href: "/admin/users" }
+        title={
+          staffOnly
+            ? "Add student or mentor"
+            : studentOnly
+              ? "New student"
+              : "New user"
         }
+        parent={staffOnly ? undefined : list}
       />
 
       {created ? (
@@ -126,12 +143,14 @@ export default function AdminUserCreate() {
                 {created.password}
               </dd>
             </div>
-            <div className="grid gap-1 py-4 sm:grid-cols-[140px_1fr]">
-              <dt className="text-[var(--admin-body)]">Role</dt>
-              <dd className="font-medium text-[var(--admin-heading)]">
-                {ROLE_DEFINITIONS[created.role].label}
-              </dd>
-            </div>
+            {!studentOnly && (
+              <div className="grid gap-1 py-4 sm:grid-cols-[140px_1fr]">
+                <dt className="text-[var(--admin-body)]">Role</dt>
+                <dd className="font-medium text-[var(--admin-heading)]">
+                  {ROLE_DEFINITIONS[created.role].label}
+                </dd>
+              </div>
+            )}
           </dl>
           <div className="mt-6 flex flex-wrap gap-3">
             <button
@@ -149,10 +168,12 @@ export default function AdminUserCreate() {
               Create another
             </button>
             <Link
-              href={staffOnly ? "/admin" : "/admin/users"}
+              href={staffOnly ? "/admin" : list.href}
               className="admin-button admin-button-secondary"
             >
-              {staffOnly ? "Back to dashboard" : "Back to users"}
+              {staffOnly
+                ? "Back to dashboard"
+                : `Back to ${list.label.toLowerCase()}`}
             </Link>
           </div>
         </section>
@@ -165,7 +186,9 @@ export default function AdminUserCreate() {
             <p className="mt-1 text-sm text-[var(--admin-body)]">
               {staffOnly
                 ? "Enter their details and choose whether they're a student or a mentor."
-                : "Enter the user details and assign their platform role."}
+                : studentOnly
+                  ? "Enter the student's details."
+                  : "Enter the user details and assign their platform role."}
             </p>
           </div>
           <div className="grid gap-5 sm:grid-cols-2">
@@ -197,27 +220,29 @@ export default function AdminUserCreate() {
                 placeholder="name@example.com"
               />
             </label>
-            <label className="text-sm font-medium text-[var(--admin-heading)]">
-              Role
-              <AdminSelect
-                value={form.role}
-                onChange={event =>
-                  setForm(current => ({
-                    ...current,
-                    role: event.target.value as AppRole,
-                  }))
-                }
-              >
-                {assignableRoles.map(role => (
-                  <option key={role} value={role}>
-                    {ROLE_DEFINITIONS[role].label}
-                  </option>
-                ))}
-              </AdminSelect>
-              <span className="mt-2 block text-xs font-normal leading-5 text-[var(--admin-body)]">
-                {ROLE_DEFINITIONS[form.role].description}
-              </span>
-            </label>
+            {!studentOnly && (
+              <label className="text-sm font-medium text-[var(--admin-heading)]">
+                Role
+                <AdminSelect
+                  value={form.role}
+                  onChange={event =>
+                    setForm(current => ({
+                      ...current,
+                      role: event.target.value as AppRole,
+                    }))
+                  }
+                >
+                  {assignableRoles.map(role => (
+                    <option key={role} value={role}>
+                      {ROLE_DEFINITIONS[role].label}
+                    </option>
+                  ))}
+                </AdminSelect>
+                <span className="mt-2 block text-xs font-normal leading-5 text-[var(--admin-body)]">
+                  {ROLE_DEFINITIONS[form.role].description}
+                </span>
+              </label>
+            )}
             <label className="text-sm font-medium text-[var(--admin-heading)]">
               Temporary password
               <span className="mt-2 flex gap-2">
@@ -259,10 +284,14 @@ export default function AdminUserCreate() {
               ) : (
                 <Check className="h-4 w-4" />
               )}
-              {staffOnly ? "Create account" : "Create user"}
+              {staffOnly
+                ? "Create account"
+                : studentOnly
+                  ? "Create student"
+                  : "Create user"}
             </button>
             <Link
-              href={staffOnly ? "/admin" : "/admin/users"}
+              href={staffOnly ? "/admin" : list.href}
               className="admin-button admin-button-secondary"
             >
               Cancel

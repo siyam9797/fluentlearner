@@ -206,6 +206,7 @@ export async function updateAppUserAvatar(
   await db.update(appUsers).set({ avatarUrl }).where(eq(appUsers.id, id));
 }
 
+/** Records activity ("Last active" in the admin). The account itself isn't edited, so updatedAt stays. */
 export async function updateAppUserLastSignedIn(
   id: number,
   lastSignedIn = new Date()
@@ -213,7 +214,10 @@ export async function updateAppUserLastSignedIn(
   const db = await getDb();
   if (!db) throw new Error("Database not available");
 
-  await db.update(appUsers).set({ lastSignedIn }).where(eq(appUsers.id, id));
+  await db
+    .update(appUsers)
+    .set({ lastSignedIn, updatedAt: sql`${appUsers.updatedAt}` })
+    .where(eq(appUsers.id, id));
 }
 
 // ============================================

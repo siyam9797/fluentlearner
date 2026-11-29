@@ -26,6 +26,11 @@ export default function AdminUserEdit({ id }: { id: number }) {
     enabled: mayManage,
   });
   const account = users.find(item => item.id === id);
+  // Back to the list the account is on: Students or Management.
+  const list =
+    account?.role === "student"
+      ? { label: "Students", href: "/admin/students" }
+      : { label: "Management", href: "/admin/users" };
   const [form, setForm] = useState<{
     name: string;
     email: string;
@@ -47,7 +52,7 @@ export default function AdminUserEdit({ id }: { id: number }) {
     onSuccess: async () => {
       await utils.users.list.invalidate();
       toast.success("User updated");
-      navigate("/admin/users");
+      navigate(form.role === "student" ? "/admin/students" : "/admin/users");
     },
     onError: error => toast.error(error.message),
   });
@@ -115,10 +120,7 @@ export default function AdminUserEdit({ id }: { id: number }) {
 
   return (
     <div className="admin-standard-page mx-auto min-h-screen w-full max-w-[1100px] px-6 py-10 sm:px-10 lg:px-12 lg:py-12">
-      <AdminPageHeader
-        title="Edit user"
-        parent={{ label: "Users", href: "/admin/users" }}
-      />
+      <AdminPageHeader title="Edit user" parent={list} />
       <form onSubmit={submit} className="max-w-3xl">
         <div className="grid gap-5 sm:grid-cols-2">
           <label className="text-sm font-medium">
@@ -201,7 +203,7 @@ export default function AdminUserEdit({ id }: { id: number }) {
           </button>
           <button
             type="button"
-            onClick={() => navigate("/admin/users")}
+            onClick={() => navigate(list.href)}
             className="admin-button admin-button-secondary"
           >
             Cancel

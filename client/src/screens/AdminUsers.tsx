@@ -12,6 +12,7 @@ import AdminFilterDrawer, {
 import { type AdminListView } from "@/components/AdminViewToggle";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
+import { lastActive } from "@/lib/lastActive";
 import { Link, useLocation } from "@/lib/router";
 import {
   APP_ROLES,
@@ -68,14 +69,19 @@ function randomPassword() {
   return Array.from(bytes, byte => chars[byte % chars.length]).join("");
 }
 
-export default function AdminUsers() {
+/** Users → Management (every account that isn't a student) and Users → Students. */
+export default function AdminUsers({ students }: { students?: boolean }) {
   const { user: currentUser, loading: authLoading } = useAuth();
   const [, navigate] = useLocation();
   const utils = trpc.useUtils();
+  const basePath = students ? "/admin/students" : "/admin/users";
   const mayManageUsers = canManageUsers(currentUser?.role);
-  const { data: allUsers = [], isLoading } = trpc.users.list.useQuery(
+  const { data: accounts = [], isLoading } = trpc.users.list.useQuery(
     undefined,
     { enabled: mayManageUsers }
+  );
+  const allUsers = accounts.filter(
+    account => (account.role === "student") === !!students
   );
   const [view, setView] = useState<AdminListView>("table");
   const [filterOpen, setFilterOpen] = useState(false);
@@ -90,16 +96,17 @@ export default function AdminUsers() {
       passesFilter(filters, "role", account.role) &&
       passesFilter(filters, "status", statusOf(account))
   );
+  const roleGroup: FilterGroup = {
+    key: "role",
+    title: "Role",
+    options: APP_ROLES.filter(role => role !== "student").map(role => ({
+      value: role,
+      label: ROLE_DEFINITIONS[role].label,
+      count: allUsers.filter(account => account.role === role).length,
+    })),
+  };
   const filterGroups: FilterGroup[] = [
-    {
-      key: "role",
-      title: "Role",
-      options: APP_ROLES.map(role => ({
-        value: role,
-        label: ROLE_DEFINITIONS[role].label,
-        count: allUsers.filter(account => account.role === role).length,
-      })),
-    },
+    ...(students ? [] : [roleGroup]),
     {
       key: "status",
       title: "Status",
@@ -167,16 +174,17 @@ export default function AdminUsers() {
   return (
     <div className="admin-dual-view-page admin-standard-page mx-auto min-h-screen w-full max-w-[1100px] px-6 py-10 sm:px-10 lg:px-12 lg:py-12">
       <AdminPageHeader
-        title="Users"
+        title={students ? "Students" : "Management"}
         action={
           <div className="flex items-center gap-2">
             <AdminFilterButton
-              label="Filter users"
+              label={students ? "Filter students" : "Filter users"}
               selection={filters}
               onClick={() => setFilterOpen(true)}
             />
-            <Link href="/admin/users/new" className="admin-primary-button">
-              <Plus className="h-4 w-4" /> New user
+            <Link href={`${basePath}/new`} className="admin-primary-button">
+              <Plus className="h-4 w-4" />{" "}
+              {students ? "New student" : "New user"}
             </Link>
           </div>
         }
@@ -184,7 +192,7 @@ export default function AdminUsers() {
 
       {filterOpen && (
         <AdminFilterDrawer
-          title="Filter users"
+          title={students ? "Filter students" : "Filter users"}
           groups={filterGroups}
           selection={filters}
           onChange={setFilters}
@@ -229,11 +237,13 @@ export default function AdminUsers() {
       ) : allUsers.length === 0 ? (
         <div className="py-16 text-center text-[var(--admin-body)]">
           <UserRound className="mx-auto mb-3 h-10 w-10" />
-          No user accounts yet.
+          {students ? "No students yet." : "No management accounts yet."}
         </div>
       ) : users.length === 0 ? (
         <div className="py-16 text-center text-[var(--admin-body)]">
-          No users match these filters.
+          {students
+            ? "No students match these filters."
+            : "No users match these filters."}
         </div>
       ) : view === "table" ? (
         <div className="admin-list-table-wrap">
@@ -241,8 +251,8 @@ export default function AdminUsers() {
             <thead>
               <tr>
                 <th>User</th>
-                <th>Role</th>
-                <th>Last sign-in</th>
+                {!students && <th>Role</th>}
+                <th>Last active</th>
                 <th>Created</th>
                 <th>Status</th>
                 <th>
@@ -270,13 +280,15 @@ export default function AdminUsers() {
                       </div>
                     </div>
                   </td>
-                  <td>{roleLabel(account)}</td>
+                  {!students && <td>{roleLabel(account)}</td>}
                   <td>
-                    {account.lastSignedIn
-                      ? new Date(account.lastSignedIn).toLocaleDateString(
-                          "en-GB"
-                        )
-                      : "Never"}
+                    {account.lastSignedIn ? (
+                      <span title={lastActive(account.lastSignedIn).full}>
+                        {lastActive(account.lastSignedIn).label}
+                      </span>
+                    ) : (
+                      "Never"
+                    )}
                   </td>
                   <td>
                     {new Date(account.createdAt).toLocaleDateString("en-GB")}
@@ -295,7 +307,7 @@ export default function AdminUsers() {
                       <button
                         type="button"
                         onClick={() =>
-                          navigate(`/admin/users/${account.id}/edit`)
+                          navigate(`${basePath}/${account.id}/edit`)
                         }
                       >
                         Edit user
@@ -356,7 +368,7 @@ export default function AdminUsers() {
                 >
                   <button
                     type="button"
-                    onClick={() => navigate(`/admin/users/${account.id}/edit`)}
+                    onClick={() => navigate(`${basePath}/${account.id}/edit`)}
                   >
                     Edit user
                   </button>
@@ -394,10 +406,7 @@ export default function AdminUsers() {
                   <span className="truncate">
                     {account.isActive ? "Active" : "Disabled"} ·{" "}
                     {account.lastSignedIn
-                      ? new Date(account.lastSignedIn).toLocaleDateString(
-                          "en-GB",
-                          { day: "numeric", month: "short", year: "numeric" }
-                        )
+                      ? lastActive(account.lastSignedIn).label
                       : "Never signed in"}
                   </span>
                 </span>

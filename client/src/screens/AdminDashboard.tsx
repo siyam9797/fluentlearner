@@ -243,7 +243,7 @@ export default function AdminDashboard() {
       note: `${newThisMonth(students)} new this month`,
       icon: GraduationCap,
       color: "var(--admin-success)",
-      href: "/admin/users",
+      href: "/admin/students",
       trend: studentsByMonth,
     },
     {
@@ -364,7 +364,9 @@ export default function AdminDashboard() {
     },
     {
       label: "Add a student",
-      href: "/admin/users/new",
+      // Staff have one form for students and mentors, in their own menu item.
+      href:
+        user?.role === "staff" ? "/admin/users/new" : "/admin/students/new",
       icon: UserPlus,
       show: canCreateUsers(user?.role),
     },

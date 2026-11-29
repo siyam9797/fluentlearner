@@ -172,6 +172,10 @@ const navigationGroups: { label: string; items: NavigationItem[] }[] = [
         icon: GraduationCap,
         also: ["/admin/students"],
         userManagement: true,
+        children: [
+          { label: "Management", href: "/admin/users" },
+          { label: "Students", href: "/admin/students" },
+        ],
       },
       {
         label: "Add student or mentor",

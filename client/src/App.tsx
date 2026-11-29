@@ -180,15 +180,19 @@ function Router() {
       screen = <AdminMockResults key={pathname} />;
     else if (pathname.startsWith("/admin/ielts/"))
       screen = <AdminMockTestEditor key={pathname} />;
-    else if (pathname === "/admin/users/new") screen = <AdminUserCreate />;
-    else if (/^\/admin\/users\/\d+\/edit$/.test(pathname))
+    // Student pages live under /admin/students so the sidebar highlights Students.
+    else if (pathname === "/admin/users/new")
+      screen = <AdminUserCreate key={pathname} />;
+    else if (pathname === "/admin/students/new")
+      screen = <AdminUserCreate key={pathname} students />;
+    else if (/^\/admin\/(users|students)\/\d+\/edit$/.test(pathname))
       screen = (
-        <AdminUserEdit
-          id={Number(pathname.match(/^\/admin\/users\/(\d+)\/edit$/)?.[1])}
-        />
+        <AdminUserEdit key={pathname} id={Number(pathname.split("/")[3])} />
       );
-    else if (pathname === "/admin/users" || pathname === "/admin/students")
-      screen = <AdminUsers />;
+    else if (pathname === "/admin/users")
+      screen = <AdminUsers key={pathname} />;
+    else if (pathname === "/admin/students")
+      screen = <AdminUsers key={pathname} students />;
     else if (pathname === "/admin/roles") screen = <AdminRoles />;
     else if (pathname === "/admin/resources/new")
       screen = <AdminResourceForm kind="resource" />;
