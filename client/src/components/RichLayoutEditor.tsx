@@ -139,6 +139,7 @@ function Toolbar({
   onCreate,
   images,
   insertLabel,
+  newLabel,
 }: {
   editor: Editor;
   questions: QuestionOption[];
@@ -146,6 +147,7 @@ function Toolbar({
   onCreate?: () => number;
   images?: boolean;
   insertLabel: string;
+  newLabel: string;
 }) {
   const [pickingImage, setPickingImage] = useState(false);
   const state = useEditorState({
@@ -320,9 +322,7 @@ function Toolbar({
             }}
           >
             <option value="">{insertLabel}</option>
-            {canCreate && onCreate && (
-              <option value="new">New answer box</option>
-            )}
+            {canCreate && onCreate && <option value="new">{newLabel}</option>}
             {questions.map(question => (
               <option key={question.number} value={question.number}>
                 Q{question.number} · {question.label}
@@ -344,6 +344,7 @@ export default function RichLayoutEditor({
   images = false,
   minHeightClass = "min-h-[220px]",
   insertLabel = "+ Answer box",
+  newLabel = "New answer box",
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -353,6 +354,8 @@ export default function RichLayoutEditor({
   onCreate?: () => number;
   /** Label of the insert menu, e.g. "+ Heading box" in a passage. */
   insertLabel?: string;
+  /** Label of the "create a question" entry in that menu. */
+  newLabel?: string;
   /** Adds an image button (upload or media library). */
   images?: boolean;
   /** Minimum height of the writing area. */
@@ -432,6 +435,7 @@ export default function RichLayoutEditor({
           onCreate={onCreate}
           images={images}
           insertLabel={insertLabel}
+          newLabel={newLabel}
         />
       )}
       <EditorContent editor={editor} />

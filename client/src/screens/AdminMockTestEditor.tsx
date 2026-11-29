@@ -11,6 +11,7 @@ import {
   type ChangeEvent,
   type ReactNode,
 } from "react";
+import { placeHeadingBoxes } from "@/lib/headingBoxes";
 import {
   ArrowDown,
   ArrowUp,
@@ -2178,16 +2179,22 @@ export default function AdminMockTestEditor() {
   const testId = idParam && idParam !== "new" ? Number(idParam) : null;
   const utils = trpc.useUtils();
 
-  const { data: existing, isLoading } = trpc.mockTests.get.useQuery(
-    { id: testId ?? 0 },
-    { enabled: !!testId }
-  );
+  const {
+    data: existing,
+    isLoading,
+    isFetchedAfterMount,
+  } = trpc.mockTests.get.useQuery({ id: testId ?? 0 }, { enabled: !!testId });
+  // The form is filled once per test; later refetches must not overwrite what is being typed.
+  const filledFor = useRef<number | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [sections, setSections] = useState<SectionDraft[]>([]);
   const [copyOpen, setCopyOpen] = useState(false);
 
   useEffect(() => {
-    if (!existing) return;
+    // Wait for this visit's fetch: a cached copy may be older than the last save.
+    if (!existing || !isFetchedAfterMount) return;
+    if (filledFor.current === existing.id) return;
+    filledFor.current = existing.id;
     setSettings({
       title: existing.title,
       description: existing.description ?? "",
@@ -2244,7 +2251,7 @@ export default function AdminMockTestEditor() {
         )
       )
     );
-  }, [existing]);
+  }, [existing, isFetchedAfterMount]);
 
   const save = trpc.mockTests.save.useMutation({
     onSuccess: ({ id }) => {
@@ -2305,6 +2312,50 @@ export default function AdminMockTestEditor() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Reading Matching Headings: give each new question a box above the paragraph it names. A question
+  // is only placed once, so a box the admin deletes or moves stays that way.
+  const boxedHeadings = useRef(new Set<string>());
+  const addHeadingBoxes = () => {
+    if (settings?.module !== "reading" || settings.format !== "full") return;
+    sections.forEach((section, sectionIndex) => {
+      const waiting = section.questions.flatMap((question, questionIndex) => {
+        if (question.type !== "matching_headings") return [];
+        const number = questionStartNumber(
+          sections,
+          sectionIndex,
+          questionIndex
+        );
+        if (section.content.includes(`[[${number}]]`))
+          boxedHeadings.current.add(question.key);
+        return boxedHeadings.current.has(question.key)
+          ? []
+          : [{ key: question.key, number, prompt: question.prompt }];
+      });
+      if (!waiting.length || !section.content.trim()) return;
+      const content = isHtmlLayout(section.content)
+        ? section.content
+        : legacyLayoutToHtml(section.content);
+      const result = placeHeadingBoxes(content, waiting);
+      if (!result.placed.length) return;
+      waiting
+        .filter(item => result.placed.includes(item.number))
+        .forEach(item => boxedHeadings.current.add(item.key));
+      setSections(prev =>
+        prev.map(item =>
+          item.key === section.key ? { ...item, content: result.html } : item
+        )
+      );
+    });
+  };
+  // Runs when heading questions appear or their text changes (and when the passage loses focus),
+  // not on every keystroke in the passage, which would move the cursor.
+  const headingQuestions = sections
+    .flatMap(section => section.questions)
+    .filter(question => question.type === "matching_headings")
+    .map(question => `${question.key}:${question.prompt}`)
+    .join("|");
+  useEffect(addHeadingBoxes, [headingQuestions]);
 
   if (testId && (isLoading || (!settings && existing))) {
     return (
@@ -2369,6 +2420,7 @@ export default function AdminMockTestEditor() {
                 onCopied={() => {
                   setCopyOpen(false);
                   // Reload the editor with the copied sections and questions.
+                  filledFor.current = null;
                   utils.mockTests.get.invalidate({ id: testId });
                   utils.mockTests.list.invalidate();
                   utils.mockTestSets.list.invalidate();
@@ -2510,6 +2562,48 @@ export default function AdminMockTestEditor() {
     [copy[index], copy[target]] = [copy[target], copy[index]];
     return copy;
   };
+  /** "New heading box" in a passage: adds the next heading question and returns its number. */
+  const createHeadingQuestion = (sectionIndex: number) => {
+    const section = sections[sectionIndex];
+    const headings = section.questions.filter(
+      question => question.type === "matching_headings"
+    );
+    const last = headings.at(-1);
+    const added = newQuestion("matching_headings", {
+      prompt: `Paragraph ${String.fromCharCode(65 + headings.length)}`,
+      // Joins the passage's heading group, sharing its list; otherwise starts one.
+      options: last ? [...last.options] : ["", "", ""],
+      instruction: last
+        ? ""
+        : (READING_TYPE_INSTRUCTIONS.matching_headings ?? ""),
+    });
+    const at = last
+      ? section.questions.indexOf(last) + 1
+      : section.questions.length;
+    const next = sections.map((item, index) =>
+      index === sectionIndex
+        ? {
+            ...item,
+            questions: [
+              ...item.questions.slice(0, at),
+              added,
+              ...item.questions.slice(at),
+            ],
+          }
+        : item
+    );
+    // The editor inserts this box itself, so don't add a second one.
+    boxedHeadings.current.add(added.key);
+    setSections(renumberLayouts(sections, next));
+    return questionStartNumber(next, sectionIndex, at);
+  };
+  const readingTotal = sections
+    .flatMap(section => section.questions)
+    .reduce(
+      (total, question) =>
+        total + Math.max(1, choiceSelectionCount(question.type)),
+      0
+    );
   const defaultType = MODULE_QUESTION_TYPES[settings.module][0];
   // Full Listening and Reading tests are built with the question builder (types, layout, answer key).
   const usesBuilder =
@@ -3011,31 +3105,43 @@ export default function AdminMockTestEditor() {
               <Field
                 group
                 label="Passage"
-                hint="Use the image button to add a picture or diagram. For Matching Headings, add the questions first, then put each “+ Heading box” on its own line above its paragraph."
+                hint="Use the image button to add a picture or diagram. Matching Headings boxes are added above Paragraph A, B, C… by themselves (move them if needed). Or put the cursor on an empty line and choose “+ Heading box → New heading box”."
               >
-                <RichLayoutEditor
-                  value={section.content}
-                  onChange={content => updateSection(section.key, { content })}
-                  images
-                  minHeightClass="min-h-[320px]"
-                  // Matching Headings: a box above each paragraph, as in the real test.
-                  insertLabel="+ Heading box"
-                  questions={section.questions.flatMap(
-                    (question, questionIndex) =>
-                      question.type === "matching_headings"
-                        ? [
-                            {
-                              number: questionStartNumber(
-                                sections,
-                                sIndex,
-                                questionIndex
-                              ),
-                              label: question.prompt || "Heading",
-                            },
-                          ]
-                        : []
-                  )}
-                />
+                <div
+                  onBlur={event => {
+                    if (!event.currentTarget.contains(event.relatedTarget))
+                      addHeadingBoxes();
+                  }}
+                >
+                  <RichLayoutEditor
+                    value={section.content}
+                    onChange={content =>
+                      updateSection(section.key, { content })
+                    }
+                    images
+                    minHeightClass="min-h-[320px]"
+                    // Matching Headings: a box above each paragraph, as in the real test.
+                    insertLabel="+ Heading box"
+                    newLabel="New heading box"
+                    canCreate={readingTotal < 40}
+                    onCreate={() => createHeadingQuestion(sIndex)}
+                    questions={section.questions.flatMap(
+                      (question, questionIndex) =>
+                        question.type === "matching_headings"
+                          ? [
+                              {
+                                number: questionStartNumber(
+                                  sections,
+                                  sIndex,
+                                  questionIndex
+                                ),
+                                label: question.prompt || "Heading",
+                              },
+                            ]
+                          : []
+                    )}
+                  />
+                </div>
               </Field>
             )}
             {settings.format === "full" && settings.module === "reading" && (
