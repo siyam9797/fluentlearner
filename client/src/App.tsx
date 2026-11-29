@@ -77,6 +77,7 @@ function Router() {
     [
       "/student",
       "/student/practice",
+      "/student/practice/full",
       "/student/mocks",
       "/student/results",
       "/student/batch",

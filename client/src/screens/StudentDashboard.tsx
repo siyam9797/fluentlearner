@@ -260,7 +260,14 @@ function CambridgeLibrary({
  * that type (from their builder question type, or their part for Writing/Speaking) offers a drill
  * of just those questions.
  */
-function QuestionTypePractice({ tests }: { tests: StudentTest[] }) {
+function QuestionTypePractice({
+  tests,
+  hideTitle,
+}: {
+  tests: StudentTest[];
+  /** On its own page the page heading already says it. */
+  hideTitle?: boolean;
+}) {
   const [, navigate] = useLocation();
   const start = trpc.student.start.useMutation({
     onSuccess: ({ attemptId }) => navigate(`/student/attempts/${attemptId}`),
@@ -295,11 +302,15 @@ function QuestionTypePractice({ tests }: { tests: StudentTest[] }) {
 
   return (
     <section className="mt-10">
-      <h2 className="text-[26px]">Practice by question type</h2>
-      <p className="mt-1 max-w-2xl text-ink/65">
-        Pick a module, then drill one IELTS question type at a time. Answers and
-        explanations appear after you submit.
-      </p>
+      {!hideTitle && (
+        <>
+          <h2 className="text-[26px]">Practice by question type</h2>
+          <p className="mt-1 max-w-2xl text-ink/65">
+            Pick a module, then drill one IELTS question type at a time. Answers
+            and explanations appear after you submit.
+          </p>
+        </>
+      )}
 
       <div
         className="mt-6 flex flex-wrap gap-2"
@@ -451,9 +462,11 @@ function QuestionTypePractice({ tests }: { tests: StudentTest[] }) {
 function FullPracticeTests({
   tests,
   actions,
+  hideTitle,
 }: {
   tests: StudentTest[];
   actions: ReturnType<typeof useTestActions>;
+  hideTitle?: boolean;
 }) {
   const { actionFor, starting } = actions;
   const modules = MODULE_ORDER.filter(item =>
@@ -472,12 +485,18 @@ function FullPracticeTests({
   if (!modules.length) return null;
 
   return (
-    <section className="mt-14 border-t border-ink/10 pt-10">
-      <h2 className="text-[26px]">Full practice tests</h2>
-      <p className="mt-1 max-w-2xl text-ink/65">
-        Work through a complete module paper at your own pace — no timer, with
-        answers shown after you submit.
-      </p>
+    <section
+      className={hideTitle ? "mt-8" : "mt-14 border-t border-ink/10 pt-10"}
+    >
+      {!hideTitle && (
+        <>
+          <h2 className="text-[26px]">Full practice tests</h2>
+          <p className="mt-1 max-w-2xl text-ink/65">
+            Work through a complete module paper at your own pace — no timer,
+            with answers shown after you submit.
+          </p>
+        </>
+      )}
 
       <div
         className="mt-6 flex flex-wrap gap-2"
@@ -579,7 +598,14 @@ function FullPracticeTests({
   );
 }
 
-function TestsHome({ initialMode }: { initialMode?: "practice" | "exam" }) {
+function TestsHome({
+  initialMode,
+  practiceView = "types",
+}: {
+  initialMode?: "practice" | "exam";
+  /** Which Practice submenu page is open (Practice by question type, or Full practice). */
+  practiceView?: "types" | "full";
+}) {
   const { user } = useAuth();
   const { data: profile } = trpc.student.profile.useQuery();
   const [libraryMode, setLibraryMode] = useState<"practice" | "exam">(
@@ -831,14 +857,20 @@ function TestsHome({ initialMode }: { initialMode?: "practice" | "exam" }) {
         <h1 className="text-[32px] sm:text-[40px]">
           {initialMode
             ? libraryMode === "practice"
-              ? "Practice modules"
+              ? practiceView === "full"
+                ? "Full practice"
+                : "Practice by question type"
               : "Mock tests"
             : "Choose your next test"}
         </h1>
         <p className="mt-2 max-w-2xl text-ink/65">
-          {libraryMode === "practice"
+          {libraryMode === "practice" && !initialMode
             ? "Improve one skill at a time without exam pressure."
-            : "Complete timed papers under realistic exam conditions."}
+            : libraryMode === "practice"
+              ? practiceView === "full"
+                ? "Work through a complete module paper at your own pace — no timer, with answers shown after you submit."
+                : "Pick a module, then drill one IELTS question type at a time. Answers and explanations appear after you submit."
+              : "Complete timed papers under realistic exam conditions."}
         </p>
         {!initialMode && (
           <div
@@ -881,13 +913,23 @@ function TestsHome({ initialMode }: { initialMode?: "practice" | "exam" }) {
           {libraryMode === "exam" && cambridge.length > 0 && (
             <CambridgeLibrary tests={cambridge} actions={actions} />
           )}
-          {libraryMode === "practice" && (
-            <QuestionTypePractice tests={allTests} />
-          )}
-          {libraryMode === "practice" && (
-            // Every test, Cambridge ones included: each is a full module paper.
-            <FullPracticeTests tests={allTests} actions={actions} />
-          )}
+          {/* The dashboard shows both; each submenu page shows its own. */}
+          {libraryMode === "practice" &&
+            (!initialMode || practiceView === "types") && (
+              <QuestionTypePractice
+                tests={allTests}
+                hideTitle={!!initialMode}
+              />
+            )}
+          {libraryMode === "practice" &&
+            (!initialMode || practiceView === "full") && (
+              // Every test, Cambridge ones included: each is a full module paper.
+              <FullPracticeTests
+                tests={allTests}
+                actions={actions}
+                hideTitle={!!initialMode}
+              />
+            )}
           {libraryMode === "exam" &&
             MODULE_ORDER.filter(module =>
               libraryTests.some(t => t.module === module)
@@ -1221,7 +1263,8 @@ function ResourcesPage() {
     if (mime === "application/vnd.google-apps.folder") return Folder;
     if (mime === "application/vnd.google-apps.spreadsheet")
       return FileSpreadsheet;
-    if (mime === "application/vnd.google-apps.presentation") return Presentation;
+    if (mime === "application/vnd.google-apps.presentation")
+      return Presentation;
     if (mime?.startsWith("audio/")) return FileAudio;
     if (mime?.startsWith("video/")) return Video;
     if (mime?.startsWith("image/")) return FileImage;
@@ -2342,6 +2385,8 @@ export default function StudentDashboard() {
   let content = <TestsHome />;
   if (pathname === "/student/practice")
     content = <TestsHome initialMode="practice" />;
+  else if (pathname === "/student/practice/full")
+    content = <TestsHome initialMode="practice" practiceView="full" />;
   else if (pathname === "/student/mocks")
     content = <TestsHome initialMode="exam" />;
   else if (pathname === "/student/results") content = <ResultsHistory />;

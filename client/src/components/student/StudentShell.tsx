@@ -2,6 +2,7 @@
  * Frame for the student mock test area: sign-in gate, top bar and page container.
  */
 import {
+  Fragment,
   useEffect,
   useRef,
   useState,
@@ -147,7 +148,15 @@ export default function StudentShell({
 
   const nav = [
     { label: "Dashboard", href: "/student", icon: LayoutDashboard },
-    { label: "Practice", href: "/student/practice", icon: BookOpenCheck },
+    {
+      label: "Practice",
+      href: "/student/practice",
+      icon: BookOpenCheck,
+      children: [
+        { label: "By question type", href: "/student/practice" },
+        { label: "Full practice", href: "/student/practice/full" },
+      ],
+    },
     { label: "Mock tests", href: "/student/mocks", icon: ClipboardCheck },
     { label: "My results", href: "/student/results", icon: BarChart3 },
     { label: "My batch", href: "/student/batch", icon: CalendarDays },
@@ -258,25 +267,48 @@ export default function StudentShell({
         >
           <SiteLogo on="dark" className="h-9 w-auto" />
         </Link>
-        <div className="px-5 pt-7">
+        <div className="min-h-0 overflow-y-auto px-5 pt-7">
           <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/35">
             Student portal
           </p>
           <nav className="mt-3 flex flex-col gap-1" aria-label="Student">
             {nav.map(item => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={cn(
-                  "group flex items-center gap-3 rounded-[var(--radius-control)] px-3 py-3 text-sm font-medium transition-colors",
-                  pathname === item.href
-                    ? "bg-brand-red text-white"
-                    : "text-white/65 hover:bg-white/8 hover:text-white"
+              <Fragment key={item.href}>
+                <Link
+                  href={item.href}
+                  className={cn(
+                    "group flex items-center gap-3 rounded-[var(--radius-control)] px-3 py-3 text-sm font-medium transition-colors",
+                    // With a submenu, the page's own entry below carries the highlight.
+                    !item.children && pathname === item.href
+                      ? "bg-brand-red text-white"
+                      : "text-white/65 hover:bg-white/8 hover:text-white"
+                  )}
+                >
+                  <item.icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                  {item.label}
+                </Link>
+                {item.children && (
+                  <div className="ml-[21px] flex flex-col gap-1 border-l border-white/10 pl-3">
+                    {item.children.map(child => (
+                      <Link
+                        key={child.href}
+                        href={child.href}
+                        aria-current={
+                          pathname === child.href ? "page" : undefined
+                        }
+                        className={cn(
+                          "rounded-[var(--radius-control)] px-3 py-2 text-sm transition-colors",
+                          pathname === child.href
+                            ? "bg-brand-red font-medium text-white"
+                            : "text-white/55 hover:bg-white/8 hover:text-white"
+                        )}
+                      >
+                        {child.label}
+                      </Link>
+                    ))}
+                  </div>
                 )}
-              >
-                <item.icon className="h-[18px] w-[18px]" aria-hidden="true" />
-                {item.label}
-              </Link>
+              </Fragment>
             ))}
           </nav>
         </div>
@@ -434,7 +466,8 @@ export default function StudentShell({
                 href={item.href}
                 className={cn(
                   "inline-flex flex-none items-center gap-2 rounded-full px-4 py-2 text-xs font-medium",
-                  pathname === item.href
+                  pathname === item.href ||
+                    item.children?.some(child => child.href === pathname)
                     ? "bg-ink text-white"
                     : "bg-sand text-ink/70"
                 )}
@@ -444,6 +477,31 @@ export default function StudentShell({
               </Link>
             ))}
           </nav>
+          {nav.map(
+            item =>
+              item.children?.some(child => child.href === pathname) && (
+                <nav
+                  key={item.href}
+                  className="flex gap-4 px-4 pb-3"
+                  aria-label={item.label}
+                >
+                  {item.children.map(child => (
+                    <Link
+                      key={child.href}
+                      href={child.href}
+                      className={cn(
+                        "border-b-2 pb-1 text-xs font-medium",
+                        pathname === child.href
+                          ? "border-brand-red text-ink"
+                          : "border-transparent text-ink/55"
+                      )}
+                    >
+                      {child.label}
+                    </Link>
+                  ))}
+                </nav>
+              )
+          )}
         </header>
         <main>{children}</main>
       </div>
