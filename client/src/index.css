@@ -213,6 +213,13 @@
     color: var(--admin-primary, #c07f50) !important;
     filter: brightness(0.97);
   }
+  /* Shorter buttons while a page header is pinned as a slim bar. */
+  @media (min-width: 640px) {
+    .admin-compact-header :is(.admin-primary-button, .admin-button-secondary) {
+      height: 2.25rem !important;
+      padding-inline: 0.875rem;
+    }
+  }
   /* Square icon buttons in admin headers: view toggle, search, filter, close. */
   .admin-icon-button {
     position: relative;
