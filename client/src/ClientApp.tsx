@@ -15,7 +15,12 @@ import {
 import MetaPageView from "@/components/MetaPageView";
 
 function makeQueryClient() {
-  const client = new QueryClient();
+  const client = new QueryClient({
+    defaultOptions: {
+      // Coming back to the tab must not reload data under a form: that threw away unsaved typing.
+      queries: { refetchOnWindowFocus: false, refetchOnReconnect: false },
+    },
+  });
   const redirect = (error: unknown) => {
     if (
       error instanceof TRPCClientError &&
