@@ -2,6 +2,7 @@
  * /student/attempts/:id — the exam screen while in progress, the result page afterwards.
  */
 import {
+  Fragment,
   useCallback,
   useContext,
   useEffect,
@@ -354,6 +355,34 @@ function numbered(view: View) {
 function questionNumberLabel(question: Question, start: number) {
   const count = Math.max(1, CHOICE_SELECTION_COUNTS[question.type] ?? 1);
   return count > 1 ? `${start}–${start + count - 1}` : String(start);
+}
+
+/**
+ * "Questions 27–30" headings, keyed by their first number. As in the test paper, a set is the
+ * questions under one instruction: it ends where the type changes or new instructions start.
+ */
+function questionRanges(questions: Question[], numbers: Map<number, number>) {
+  const sets: Question[][] = [];
+  questions.forEach((question, index) => {
+    if (
+      index === 0 ||
+      question.instruction?.trim() ||
+      question.type !== questions[index - 1].type
+    )
+      sets.push([]);
+    sets.at(-1)!.push(question);
+  });
+  return new Map(
+    sets.map(set => {
+      const start = numbers.get(set[0].id)!;
+      const end =
+        numbers.get(set.at(-1)!.id)! + questionNumberCount([set.at(-1)!]) - 1;
+      return [
+        start,
+        end > start ? `Questions ${start}–${end}` : `Question ${start}`,
+      ];
+    })
+  );
 }
 
 /** A numbered box students drop (or tap) a lettered option into. */
@@ -890,7 +919,7 @@ function QuestionInput({
           </p>
         )}
         <div
-          className="flex flex-col gap-2"
+          className="flex flex-col gap-1"
           role={multiple ? "group" : "radiogroup"}
         >
           {choices.map(choice => {
@@ -899,18 +928,24 @@ function QuestionInput({
               <label
                 key={choice.value}
                 className={cn(
-                  "flex cursor-pointer items-start gap-3 rounded-[var(--radius-control)] border px-4 py-3 transition-colors",
-                  checked
-                    ? "border-ink bg-ink text-white"
-                    : "border-ink/15 bg-white hover:border-ink/40",
+                  "flex cursor-pointer items-center gap-3 rounded-[4px] py-2 pr-3 transition-colors",
+                  checked ? "bg-[#e8f0fe]" : "hover:bg-ink/5",
                   multiple && !checked && selected.length >= selectionCount
                     ? "cursor-not-allowed opacity-55"
                     : ""
                 )}
               >
+                {selectionCount > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="flex h-7 w-7 flex-none items-center justify-center rounded-full bg-ink/10 text-sm font-bold"
+                  >
+                    {choice.value}
+                  </span>
+                )}
                 <input
                   type={multiple ? "checkbox" : "radio"}
-                  className="sr-only"
+                  className="h-5 w-5 flex-none accent-ink"
                   name={`q-${question.id}`}
                   checked={checked}
                   disabled={
@@ -924,7 +959,6 @@ function QuestionInput({
                     onChange(next.sort().join(","));
                   }}
                 />
-                <span className="font-semibold">{choice.value}</span>
                 <span>{choice.label}</span>
               </label>
             );
@@ -2235,6 +2269,11 @@ function ExamRunner({ view }: { view: View }) {
     ]
       .sort((a, b) => a.order - b.order)
       .map(item => item.group);
+  const ranges = questionRanges(displayedQuestions, numbers);
+  const rangeHeading = (group: (typeof groups)[number]) => {
+    const start = group.kind === "layout" ? group.start : firstNumber(group);
+    return ranges.get(start);
+  };
   const questionsBlock = sheet ? (
     <div className="grid gap-x-10 gap-y-3 md:grid-cols-2">
       {displayedQuestions.map(q => (
@@ -2249,102 +2288,122 @@ function ExamRunner({ view }: { view: View }) {
     </div>
   ) : (
     <div className="flex flex-col gap-8">
-      {groups.map(group => {
-        if (group.kind === "layout")
-          return (
-            <div key={group.key} className="max-w-[1100px]">
-              <ListeningQuestionLayout
-                layout={group.layout.html}
-                questions={section.questions}
+      {groups.map((group, index) => {
+        const heading = rangeHeading(group);
+        const block = (() => {
+          if (group.kind === "layout")
+            return (
+              <div key={group.key} className="max-w-[1100px]">
+                <ListeningQuestionLayout
+                  layout={group.layout.html}
+                  questions={section.questions}
+                  numbers={numbers}
+                  answers={answers}
+                  onChange={setResponse}
+                />
+              </div>
+            );
+          if (group.kind === "labeling")
+            return (
+              <LabelingGroup
+                key={group.questions[0].id}
+                questions={group.questions}
+                imageUrl={
+                  group.questions[0].type === "matching_information"
+                    ? null
+                    : section.imageUrl
+                }
                 numbers={numbers}
                 answers={answers}
                 onChange={setResponse}
               />
-            </div>
-          );
-        if (group.kind === "labeling")
+            );
+          if (group.kind === "matching")
+            return (
+              <MatchingGroup
+                key={group.questions[0].id}
+                questions={group.questions}
+                numbers={numbers}
+                answers={answers}
+                onChange={setResponse}
+                inPassage={group.questions.some(question =>
+                  passageNumbers.has(numbers.get(question.id) ?? -1)
+                )}
+                selected={[activeBox, setActiveBox]}
+              />
+            );
+          const q = group.question;
           return (
-            <LabelingGroup
-              key={group.questions[0].id}
-              questions={group.questions}
-              imageUrl={
-                group.questions[0].type === "matching_information"
-                  ? null
-                  : section.imageUrl
-              }
-              numbers={numbers}
-              answers={answers}
-              onChange={setResponse}
-            />
-          );
-        if (group.kind === "matching")
-          return (
-            <MatchingGroup
-              key={group.questions[0].id}
-              questions={group.questions}
-              numbers={numbers}
-              answers={answers}
-              onChange={setResponse}
-              inPassage={group.questions.some(question =>
-                passageNumbers.has(numbers.get(question.id) ?? -1)
-              )}
-              selected={[activeBox, setActiveBox]}
-            />
-          );
-        const q = group.question;
-        return (
-          <div
-            key={q.id}
-            id={`question-${q.id}`}
-            className="max-w-[860px] scroll-mt-40"
-          >
-            {q.instruction && (
-              <p className="mb-3 whitespace-pre-line font-medium text-ink/75">
-                {formatInstruction(q.instruction)}
-              </p>
-            )}
-            {/* A Writing task's text is in the section; its answer box has no number. */}
-            {(q.type !== "writing" || !!q.prompt?.trim()) && (
-              <div className="flex items-start gap-3">
-                <span className="flex h-8 min-w-8 flex-none items-center justify-center rounded-[4px] bg-ink px-2 text-sm font-semibold text-white">
-                  {questionNumberLabel(q, numbers.get(q.id)!)}
-                </span>
-                <p className="whitespace-pre-line pt-1 text-lg">{q.prompt}</p>
-              </div>
-            )}
             <div
-              className={
-                q.type === "writing" && !q.prompt?.trim() ? undefined : "pl-11"
-              }
+              key={q.id}
+              id={`question-${q.id}`}
+              className="max-w-[860px] scroll-mt-40"
             >
-              {q.type === "speaking" ? (
-                <Recorder
-                  attemptId={attempt.id}
-                  questionId={q.id}
-                  prepSeconds={q.prepSeconds}
-                  responseSeconds={q.responseSeconds}
-                  audioUrl={answers[q.id]?.audioUrl ?? null}
-                  onUploaded={(url, transcript) =>
-                    setAnswers(prev => ({
-                      ...prev,
-                      // Keep the transcript in state too, or the next autosave would clear it.
-                      [q.id]: {
-                        ...prev[q.id],
-                        audioUrl: url,
-                        response: transcript ?? prev[q.id]?.response ?? "",
-                      },
-                    }))
-                  }
-                />
-              ) : (
-                <QuestionInput
-                  question={q}
-                  value={answers[q.id]?.response ?? ""}
-                  onChange={v => setResponse(q.id, v)}
-                />
+              {q.instruction && (
+                <p className="mb-3 whitespace-pre-line font-medium text-ink/75">
+                  {formatInstruction(q.instruction)}
+                </p>
               )}
+              {/* A Writing task's text is in the section; its answer box has no number. */}
+              {(q.type !== "writing" || !!q.prompt?.trim()) && (
+                <div className="flex items-start gap-3">
+                  <span
+                    className={cn(
+                      "flex h-8 min-w-8 flex-none items-center justify-center px-2 font-bold",
+                      CHOICE_SELECTION_COUNTS[q.type]
+                        ? "rounded-[2px] border-[1.5px] border-ink bg-white"
+                        : "rounded-[4px] bg-ink text-sm text-white"
+                    )}
+                  >
+                    {questionNumberLabel(q, numbers.get(q.id)!)}
+                  </span>
+                  <p className="whitespace-pre-line pt-1 text-lg">{q.prompt}</p>
+                </div>
+              )}
+              <div
+                className={
+                  q.type === "writing" && !q.prompt?.trim()
+                    ? undefined
+                    : CHOICE_SELECTION_COUNTS[q.type]
+                      ? "pl-5"
+                      : "pl-11"
+                }
+              >
+                {q.type === "speaking" ? (
+                  <Recorder
+                    attemptId={attempt.id}
+                    questionId={q.id}
+                    prepSeconds={q.prepSeconds}
+                    responseSeconds={q.responseSeconds}
+                    audioUrl={answers[q.id]?.audioUrl ?? null}
+                    onUploaded={(url, transcript) =>
+                      setAnswers(prev => ({
+                        ...prev,
+                        // Keep the transcript in state too, or the next autosave would clear it.
+                        [q.id]: {
+                          ...prev[q.id],
+                          audioUrl: url,
+                          response: transcript ?? prev[q.id]?.response ?? "",
+                        },
+                      }))
+                    }
+                  />
+                ) : (
+                  <QuestionInput
+                    question={q}
+                    value={answers[q.id]?.response ?? ""}
+                    onChange={v => setResponse(q.id, v)}
+                  />
+                )}
+              </div>
             </div>
-          </div>
+          );
+        })();
+        return (
+          <Fragment key={index}>
+            {heading && <h2 className="-mb-4 text-xl font-bold">{heading}</h2>}
+            {block}
+          </Fragment>
         );
       })}
     </div>
@@ -2364,7 +2423,9 @@ function ExamRunner({ view }: { view: View }) {
     const id = (event.target as HTMLElement)
       .closest('[id^="question-"]')
       ?.id.slice("question-".length);
-    if (id) setCurrentId(Number(id));
+    // After the click has finished: re-rendering in the middle of it makes React undo a radio
+    // button or checkbox that was just picked.
+    if (id) window.setTimeout(() => setCurrentId(Number(id)));
   };
   const first = section.questions[0];
   const last = section.questions.at(-1);
