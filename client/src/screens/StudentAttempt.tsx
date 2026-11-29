@@ -436,14 +436,14 @@ function AnswerDropBox({
         if (letter) onDrop(letter);
       }}
       className={cn(
-        "inline-flex min-h-12 cursor-pointer items-center gap-3 rounded-[4px] border border-dashed px-2 py-1.5 leading-normal transition-colors",
+        "inline-flex min-h-10 min-w-[150px] cursor-pointer items-center gap-2 rounded-[3px] border border-dashed px-2 py-1 leading-normal transition-colors",
         active || dragOver
           ? "border-ink bg-ink/5"
           : "border-ink/35 hover:border-ink/60",
         className
       )}
     >
-      <span className="flex h-9 min-w-9 items-center justify-center rounded-[3px] border-2 border-ink px-1 font-bold">
+      <span className="flex h-7 min-w-7 items-center justify-center rounded-[2px] border-[1.5px] border-ink px-1 text-base font-bold">
         {number}
       </span>
       {value ? (
@@ -462,7 +462,7 @@ function AnswerDropBox({
           </button>
         </span>
       ) : (
-        <span className="pr-2 text-sm italic text-ink/55">
+        <span className="pr-1 text-xs italic text-ink/55">
           {active ? "Now choose an option" : placeholder}
         </span>
       )}
@@ -477,12 +477,18 @@ function OptionList({
   picking,
   onPick,
   className,
+  compact = false,
+  held,
 }: {
   options: { letter: string; label: string }[];
   used: Set<string | null | undefined>;
   picking: boolean;
   onPick: (letter: string) => void;
   className?: string;
+  /** The smaller chips of a summary's word list. */
+  compact?: boolean;
+  /** Option clicked first, waiting for its blank. */
+  held?: string | null;
 }) {
   return (
     <div className={cn("flex flex-wrap gap-2", className)}>
@@ -497,11 +503,15 @@ function OptionList({
           }}
           onClick={() => onPick(option.letter)}
           className={cn(
-            "flex cursor-grab items-start gap-3 rounded-[var(--radius-control)] border bg-white px-4 py-3 text-left transition-colors active:cursor-grabbing",
+            "flex cursor-grab items-start border bg-white text-left transition-colors active:cursor-grabbing",
+            compact
+              ? "gap-2 rounded-[4px] px-3 py-1.5 text-base"
+              : "gap-3 rounded-[var(--radius-control)] px-4 py-3",
             picking
               ? "border-ink/40 hover:border-ink"
               : "border-ink/15 hover:border-ink/40",
-            used.has(option.letter) && "opacity-60"
+            used.has(option.letter) && "opacity-60",
+            held === option.letter && "border-ink bg-[#e8f0fe]"
           )}
         >
           <span className="text-ink/60">{option.letter}.</span>
@@ -1020,6 +1030,11 @@ function ListeningQuestionLayout({
   onChange: (questionId: number, value: string) => void;
 }) {
   const [active, setActive] = useState<number | null>(null);
+  // An option clicked before any blank, with the list it came from.
+  const [held, setHeld] = useState<{ list: string; letter: string } | null>(
+    null
+  );
+  const listOf = (question: Question) => JSON.stringify(question.options);
   const byNumber = new Map(
     questions.map(question => [numbers.get(question.id), question])
   );
@@ -1049,7 +1064,14 @@ function ListeningQuestionLayout({
   const assign = (questionId: number, letter: string) => {
     onChange(questionId, letter);
     setActive(null);
+    setHeld(null);
   };
+  // A summary (and any completion with a word list) sits in a box, like the paper.
+  const boxed =
+    optionGroups.length > 0 ||
+    questions.some(
+      question => question.type === "summary_completion" && inLayout(question)
+    );
   const layoutInstructions = questions.filter(question => {
     const number = numbers.get(question.id);
     return (
@@ -1086,11 +1108,13 @@ function ListeningQuestionLayout({
                   ?.label ?? ""
               }
               active={active === question.id}
-              onToggle={() =>
+              onToggle={() => {
+                if (held?.list === listOf(question))
+                  return assign(question.id, held.letter);
                 setActive(current =>
                   current === question.id ? null : question.id
-                )
-              }
+                );
+              }}
               onDrop={letter => assign(question.id, letter)}
               onClear={() => onChange(question.id, "")}
               className="my-1 scroll-mt-40 bg-white align-middle"
@@ -1124,75 +1148,85 @@ function ListeningQuestionLayout({
     : null;
 
   return (
-    <div className="overflow-hidden text-[17px] leading-8">
-      {/* One line per instruction line; blank lines close up instead of adding a gap. */}
-      {layoutInstructions.map(question => (
-        <div
-          key={`instruction-${question.id}`}
-          className="space-y-1 px-5 pt-4 leading-7"
-        >
-          {question
-            .instruction!.split(/\r?\n/)
-            .filter(line => line.trim())
-            .map((line, index) => (
-              <p key={index}>{formatInstruction(line)}</p>
-            ))}
-        </div>
-      ))}
-      {richLayout && <div className="rich-layout px-5 py-4">{richLayout}</div>}
-      {!isHtmlLayout(layout) &&
-        layout.split(/\r?\n/).map((line, index) => {
-          if (!line.trim()) return <div key={index} className="h-4" />;
-          if (line.startsWith("## ")) {
-            return (
-              <h3 key={index} className="px-5 pb-2 pt-5 text-lg font-bold">
-                {inline(line.slice(3))}
-              </h3>
-            );
-          }
-          if (line.includes("|")) {
-            const cells = line
-              .split("|")
-              .map(cell => cell.trim())
-              .filter(
-                (cell, cellIndex, all) =>
-                  cell || (cellIndex > 0 && cellIndex < all.length - 1)
+    <div className="text-[17px] leading-8">
+      <div
+        className={cn(
+          "overflow-hidden",
+          boxed &&
+            "rounded-[4px] border border-ink/20 py-1 [&_h2]:mt-2 [&_h3]:mb-3 [&_h3]:mt-2 [&_h3]:!font-bold [&_p]:mb-3"
+        )}
+      >
+        {/* One line per instruction line; blank lines close up instead of adding a gap. */}
+        {layoutInstructions.map(question => (
+          <div
+            key={`instruction-${question.id}`}
+            className="space-y-1 px-5 pt-4 leading-7"
+          >
+            {question
+              .instruction!.split(/\r?\n/)
+              .filter(line => line.trim())
+              .map((line, index) => (
+                <p key={index}>{formatInstruction(line)}</p>
+              ))}
+          </div>
+        ))}
+        {richLayout && (
+          <div className="rich-layout px-5 py-4">{richLayout}</div>
+        )}
+        {!isHtmlLayout(layout) &&
+          layout.split(/\r?\n/).map((line, index) => {
+            if (!line.trim()) return <div key={index} className="h-4" />;
+            if (line.startsWith("## ")) {
+              return (
+                <h3 key={index} className="px-5 pb-2 pt-5 text-lg font-bold">
+                  {inline(line.slice(3))}
+                </h3>
               );
+            }
+            if (line.includes("|")) {
+              const cells = line
+                .split("|")
+                .map(cell => cell.trim())
+                .filter(
+                  (cell, cellIndex, all) =>
+                    cell || (cellIndex > 0 && cellIndex < all.length - 1)
+                );
+              return (
+                <div
+                  key={index}
+                  className="grid overflow-x-auto border-t border-ink/10"
+                  style={{
+                    gridTemplateColumns: `repeat(${Math.max(cells.length, 1)}, minmax(180px, 1fr))`,
+                  }}
+                >
+                  {cells.map((cell, cellIndex) => (
+                    <div
+                      key={cellIndex}
+                      className={cn(
+                        "min-w-0 px-5 py-3",
+                        cellIndex < cells.length - 1 && "border-r border-ink/10"
+                      )}
+                    >
+                      {inline(cell)}
+                    </div>
+                  ))}
+                </div>
+              );
+            }
             return (
-              <div
-                key={index}
-                className="grid overflow-x-auto border-t border-ink/10"
-                style={{
-                  gridTemplateColumns: `repeat(${Math.max(cells.length, 1)}, minmax(180px, 1fr))`,
-                }}
-              >
-                {cells.map((cell, cellIndex) => (
-                  <div
-                    key={cellIndex}
-                    className={cn(
-                      "min-w-0 px-5 py-3",
-                      cellIndex < cells.length - 1 && "border-r border-ink/10"
-                    )}
-                  >
-                    {inline(cell)}
-                  </div>
-                ))}
-              </div>
+              <p key={index} className="px-5 py-1">
+                {inline(line)}
+              </p>
             );
-          }
-          return (
-            <p key={index} className="px-5 py-1">
-              {inline(line)}
-            </p>
-          );
-        })}
+          })}
+      </div>
       {optionGroups.map(group => (
         <div
           key={group[0].id}
-          className="border-t border-ink/10 bg-ink/[0.03] px-5 py-4"
+          className="mt-3 rounded-[4px] border border-ink/10 bg-ink/[0.03] px-3 py-3"
         >
           <p className="mb-3 text-sm italic leading-normal text-ink/70">
-            Drag an option into each box, or tap a box and then an option.
+            Drag an option into a blank, or click an option and then a blank.
           </p>
           <OptionList
             options={optionsFor(group[0])}
@@ -1207,8 +1241,16 @@ function ListeningQuestionLayout({
                 active !== null &&
                 group.some(question => question.id === active)
               )
-                assign(active, letter);
+                return assign(active, letter);
+              const list = listOf(group[0]);
+              setHeld(current =>
+                current?.list === list && current.letter === letter
+                  ? null
+                  : { list, letter }
+              );
             }}
+            compact
+            held={held?.list === listOf(group[0]) ? held.letter : null}
             className="leading-normal"
           />
         </div>
@@ -2269,7 +2311,8 @@ function ExamRunner({ view }: { view: View }) {
     ]
       .sort((a, b) => a.order - b.order)
       .map(item => item.group);
-  const ranges = questionRanges(displayedQuestions, numbers);
+  // Every question, including those written inside a summary or notes layout.
+  const ranges = questionRanges(section.questions, numbers);
   const rangeHeading = (group: (typeof groups)[number]) => {
     const start = group.kind === "layout" ? group.start : firstNumber(group);
     return ranges.get(start);
