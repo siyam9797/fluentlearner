@@ -213,18 +213,10 @@ export default function ListeningLayoutBuilder({
       {blocks.map(block => block.node)}
 
       {typePickerOpen && (
-        <label className="block">
-          <span className="mb-1.5 flex items-center justify-between text-xs font-medium text-[#30363d]">
-            Question type
-            <button
-              type="button"
-              className="text-xs font-medium text-[#747d87] hover:text-[#30363d]"
-              onClick={closePicker}
-            >
-              Cancel
-            </button>
-          </span>
+        <div className="flex items-center gap-3">
           <AdminSelect
+            aria-label="Question type"
+            className="min-w-0 flex-1"
             value={selectedType}
             onChange={event => {
               const nextType = event.target.value as MockQuestionType | "";
@@ -252,7 +244,14 @@ export default function ListeningLayoutBuilder({
               </option>
             ))}
           </AdminSelect>
-        </label>
+          <button
+            type="button"
+            className="shrink-0 text-xs font-medium text-[#747d87] hover:text-[#30363d]"
+            onClick={closePicker}
+          >
+            Cancel
+          </button>
+        </div>
       )}
 
       {selectedType && (

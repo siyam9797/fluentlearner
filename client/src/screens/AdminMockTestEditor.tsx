@@ -31,6 +31,7 @@ import { toast } from "sonner";
 import AdminPageHeader from "@/components/AdminPageHeader";
 import CopyModuleDialog from "@/components/CopyModuleDialog";
 import { trpc } from "@/lib/trpc";
+import { cn } from "@/lib/utils";
 import { useUploadProgress } from "@/lib/uploadProgress";
 import UploadProgress from "@/components/UploadProgress";
 import { useLocation, useSearch } from "@/lib/router";
@@ -57,7 +58,6 @@ import {
   questionNumberCount,
   isCompletionType,
   isAutoMarkedModule,
-  optionIndex,
   optionKey,
   optionLetter,
   parseAnswerKey,
@@ -308,15 +308,6 @@ const MATCHING_WORDS: Partial<
     placeholder: "e.g. Paragraph A",
   },
 };
-
-/** Listening types whose correct answer is set in step 2, next to the question itself. */
-function answersInStepTwo(type: MockQuestionType) {
-  return (
-    MATCHING_TYPES.includes(type) ||
-    LABELING_TYPES.includes(type) ||
-    isCompletionType(type)
-  );
-}
 
 /**
  * Question numbers run across parts, so a removed or resized question shifts the [[n]]
@@ -609,6 +600,7 @@ function Field({
   children,
   className,
   group = false,
+  heading = false,
 }: {
   label: string;
   hint?: string;
@@ -619,11 +611,18 @@ function Field({
    * every click inside it to its first control, stealing focus from rich text and buttons.
    */
   group?: boolean;
+  /** Shows the label as a section heading, set apart from the controls under it. */
+  heading?: boolean;
 }) {
   const Wrapper = group ? "div" : "label";
   return (
     <Wrapper className={`block ${className ?? ""}`}>
-      <span className="mb-1 block text-sm font-medium text-gray-700">
+      <span
+        className={cn(
+          "block text-gray-700",
+          heading ? "mb-3 text-base font-semibold" : "mb-1 text-sm font-medium"
+        )}
+      >
         {label}
       </span>
       {children}
@@ -789,11 +788,8 @@ function QuestionEditor({
   onChange: (q: QuestionDraft) => void;
   onRemove: () => void;
   onMove: (dir: -1 | 1) => void;
-  /**
-   * Listening builder split: "content" writes the question (step 2), "answers" marks it (step 3).
-   * Either one fixes the type and order. Omit for the full editor.
-   */
-  part?: "content" | "answers";
+  /** In the Listening / Reading builder, which fixes the order. Omit for the full editor. */
+  part?: "content";
   /** Types the dropdown offers; defaults to every type of the module. */
   typeOptions?: MockQuestionType[];
   /** First question of a run of one type: the only one that needs the instructions box. */
@@ -804,15 +800,12 @@ function QuestionEditor({
   const showInstructions =
     startsGroup || addingInstructions || !!question.instruction.trim();
   const locked = part !== undefined;
-  const editable = !locked || part === "content";
   const set = (patch: Partial<QuestionDraft>) =>
     onChange({ ...question, ...patch });
   const types = typeOptions ?? MODULE_QUESTION_TYPES[module];
   const fixed = FIXED_CHOICES[question.type];
   const autoMarked = AUTO_MARKED_TYPES.includes(question.type);
   const selectionCount = CHOICE_SELECTION_COUNTS[question.type] ?? 0;
-  // In the listening builder these are answered while writing (step 2); step 3 only adds the explanation.
-  const answeredInline = locked && answersInStepTwo(question.type);
 
   return (
     <div className="rounded-[var(--radius-card)] bg-[var(--admin-card)] p-4">
@@ -820,7 +813,7 @@ function QuestionEditor({
         <span className="rounded bg-gray-900 px-2 py-0.5 text-xs font-bold text-white">
           Q{number}
         </span>
-        {types.length > 1 && editable ? (
+        {types.length > 1 ? (
           <AdminSelect
             value={question.type}
             onChange={e => {
@@ -853,52 +846,41 @@ function QuestionEditor({
             {QUESTION_TYPE_LABELS[question.type]}
           </span>
         )}
-        {editable && (
-          <div className="ml-auto flex items-center gap-1">
-            {!locked && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => onMove(-1)}
-                  className="rounded p-1.5 hover:bg-gray-200"
-                  aria-label="Move question up"
-                >
-                  <ArrowUp className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onMove(1)}
-                  className="rounded p-1.5 hover:bg-gray-200"
-                  aria-label="Move question down"
-                >
-                  <ArrowDown className="h-4 w-4" />
-                </button>
-              </>
-            )}
-            <button
-              type="button"
-              onClick={onRemove}
-              className="rounded p-1.5 hover:bg-red-50"
-              aria-label="Remove question"
-            >
-              <Trash2 className="h-4 w-4 text-red-500" />
-            </button>
-          </div>
-        )}
+        <div className="ml-auto flex items-center gap-1">
+          {!locked && (
+            <>
+              <button
+                type="button"
+                onClick={() => onMove(-1)}
+                className="rounded p-1.5 hover:bg-gray-200"
+                aria-label="Move question up"
+              >
+                <ArrowUp className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onMove(1)}
+                className="rounded p-1.5 hover:bg-gray-200"
+                aria-label="Move question down"
+              >
+                <ArrowDown className="h-4 w-4" />
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            onClick={onRemove}
+            className="rounded p-1.5 hover:bg-red-50"
+            aria-label="Remove question"
+          >
+            <Trash2 className="h-4 w-4 text-red-500" />
+          </button>
+        </div>
       </div>
-
-      {part === "answers" &&
-        !isCompletionType(question.type) &&
-        question.prompt && (
-          <p className="mb-3 text-sm text-[var(--admin-heading)]">
-            {question.prompt}
-          </p>
-        )}
 
       {(module === "listening" ||
         module === "speaking" ||
         part === "content") &&
-        part !== "answers" &&
         (showInstructions ? (
           <Field
             label="Instructions"
@@ -920,144 +902,99 @@ function QuestionEditor({
           </button>
         ))}
 
-      {part !== "answers" && (
-        <Field
-          label={
-            question.type === "writing"
-              ? "Task prompt"
-              : question.type === "speaking"
-                ? "Question / cue card"
-                : "Question"
+      <Field
+        label={
+          question.type === "writing"
+            ? "Task prompt"
+            : question.type === "speaking"
+              ? "Question / cue card"
+              : "Question"
+        }
+      >
+        <textarea
+          className={inputClass}
+          rows={
+            question.type === "writing" || question.type === "speaking" ? 4 : 2
           }
-        >
-          <textarea
-            className={inputClass}
-            rows={
-              question.type === "writing" || question.type === "speaking"
-                ? 4
-                : 2
-            }
-            value={question.prompt}
-            onChange={e => set({ prompt: e.target.value })}
-          />
-        </Field>
-      )}
+          value={question.prompt}
+          onChange={e => set({ prompt: e.target.value })}
+        />
+      </Field>
 
-      {part === "answers" && answeredInline ? (
-        <p className="text-sm text-[var(--admin-body)]">
-          Answer:{" "}
-          {question.answers.some(answer => answer.trim()) ? (
-            <strong className="font-medium text-[var(--admin-heading)]">
-              {isCompletionType(question.type) || !question.options.length
-                ? question.answers.filter(answer => answer.trim()).join(" / ")
-                : question.answers
-                    .map(letter => {
-                      const option =
-                        question.options[optionIndex(question.type, letter)];
-                      return option ? `${letter} · ${option}` : letter;
+      {selectionCount > 0 && (
+        <div className="mt-3 space-y-2">
+          <span className="block text-sm font-medium text-gray-700">
+            Options — select{" "}
+            {selectionCount === 1
+              ? "the correct one"
+              : `${selectionCount} correct answers`}
+          </span>
+          {question.options.map((option, i) => {
+            const letter = optionLetter(i);
+            return (
+              <div key={i} className="flex items-center gap-2">
+                <input
+                  type={selectionCount === 1 ? "radio" : "checkbox"}
+                  name={`correct-${question.key}`}
+                  checked={question.answers.includes(letter)}
+                  onChange={event => {
+                    if (selectionCount === 1) {
+                      set({ answers: [letter] });
+                      return;
+                    }
+                    const answers = event.target.checked
+                      ? [...question.answers, letter].slice(0, selectionCount)
+                      : question.answers.filter(answer => answer !== letter);
+                    set({ answers });
+                  }}
+                  aria-label={`Mark option ${letter} correct`}
+                />
+                <span className="w-5 text-sm font-bold text-gray-500">
+                  {letter}
+                </span>
+                <input
+                  className={inputClass}
+                  value={option}
+                  placeholder={`Option ${letter}`}
+                  onChange={e =>
+                    set({
+                      options: question.options.map((o, j) =>
+                        j === i ? e.target.value : o
+                      ),
                     })
-                    .join(", ")}
-            </strong>
-          ) : (
-            <span className="text-red-600">not set — add it in step 2</span>
+                  }
+                />
+                {question.options.length > 2 && (
+                  <button
+                    type="button"
+                    className="rounded p-1.5 hover:bg-red-50"
+                    aria-label={`Remove option ${letter}`}
+                    onClick={() =>
+                      set({
+                        options: question.options.filter((_, j) => j !== i),
+                        answers: [],
+                      })
+                    }
+                  >
+                    <X className="h-4 w-4 text-red-500" />
+                  </button>
+                )}
+              </div>
+            );
+          })}
+          {question.options.length < 10 && (
+            <button
+              type="button"
+              className="text-sm font-medium text-red-600 hover:underline"
+              onClick={() => set({ options: [...question.options, ""] })}
+            >
+              + Add option
+            </button>
           )}
-        </p>
-      ) : (
-        selectionCount > 0 && (
-          <div className="mt-3 space-y-2">
-            <span className="block text-sm font-medium text-gray-700">
-              {part === "content" && !answeredInline
-                ? "Options"
-                : `${part === "answers" ? "Select" : "Options — select"} ${
-                    selectionCount === 1
-                      ? "the correct one"
-                      : `${selectionCount} correct answers`
-                  }`}
-            </span>
-            {question.options.map((option, i) => {
-              const letter = optionLetter(i);
-              return (
-                <div key={i} className="flex items-center gap-2">
-                  {(part !== "content" || answeredInline) && (
-                    <input
-                      type={selectionCount === 1 ? "radio" : "checkbox"}
-                      name={`correct-${question.key}`}
-                      checked={question.answers.includes(letter)}
-                      onChange={event => {
-                        if (selectionCount === 1) {
-                          set({ answers: [letter] });
-                          return;
-                        }
-                        const answers = event.target.checked
-                          ? [...question.answers, letter].slice(
-                              0,
-                              selectionCount
-                            )
-                          : question.answers.filter(
-                              answer => answer !== letter
-                            );
-                        set({ answers });
-                      }}
-                      aria-label={`Mark option ${letter} correct`}
-                    />
-                  )}
-                  <span className="w-5 text-sm font-bold text-gray-500">
-                    {letter}
-                  </span>
-                  {part === "answers" ? (
-                    <span className="text-sm text-[var(--admin-heading)]">
-                      {option || (
-                        <span className="text-[var(--admin-placeholder)]">
-                          (empty)
-                        </span>
-                      )}
-                    </span>
-                  ) : (
-                    <input
-                      className={inputClass}
-                      value={option}
-                      placeholder={`Option ${letter}`}
-                      onChange={e =>
-                        set({
-                          options: question.options.map((o, j) =>
-                            j === i ? e.target.value : o
-                          ),
-                        })
-                      }
-                    />
-                  )}
-                  {part !== "answers" && question.options.length > 2 && (
-                    <button
-                      type="button"
-                      className="rounded p-1.5 hover:bg-red-50"
-                      aria-label={`Remove option ${letter}`}
-                      onClick={() =>
-                        set({
-                          options: question.options.filter((_, j) => j !== i),
-                          answers: [],
-                        })
-                      }
-                    >
-                      <X className="h-4 w-4 text-red-500" />
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-            {part !== "answers" && question.options.length < 10 && (
-              <button
-                type="button"
-                className="text-sm font-medium text-red-600 hover:underline"
-                onClick={() => set({ options: [...question.options, ""] })}
-              >
-                + Add option
-              </button>
-            )}
-          </div>
-        )
+        </div>
       )}
 
-      {part !== "content" && fixed && (
+      {fixed && (
         <Field label="Correct answer" className="mt-3">
           <AdminSelect
             value={question.answers[0] ?? ""}
@@ -1137,7 +1074,15 @@ function QuestionEditor({
         </div>
       )}
 
-      {part === "content" ? null : autoMarked ? (
+      {part === "content" ? (
+        <div className="mt-3">
+          <ExplanationInput
+            number={Number.parseInt(String(number), 10)}
+            value={question.explanation}
+            onChange={explanation => set({ explanation })}
+          />
+        </div>
+      ) : autoMarked ? (
         <Field
           label="Explanation (shown after submitting in practice mode)"
           className="mt-3"
@@ -1262,43 +1207,50 @@ function MatchingGroupEditor({
               answers with “/”, e.g. cover / lid.
             </span>
             {questions.map((question, i) => (
-              <div key={question.key} className="flex items-center gap-2">
-                <span className="w-10 shrink-0 text-sm font-bold text-gray-500">
-                  Q{firstNumber + i}
-                </span>
-                <input
-                  className={inputClass}
-                  value={question.answers.join(" / ")}
-                  placeholder="Accepted answer"
-                  aria-label={`Accepted answers for question ${firstNumber + i}`}
-                  onChange={e =>
-                    setItem(i, {
-                      answers: e.target.value
-                        .split("/")
-                        .map(answer => answer.trimStart()),
-                    })
-                  }
-                />
-                {questions.length > 1 && (
-                  <button
-                    type="button"
-                    className="rounded p-1.5 hover:bg-red-50"
-                    aria-label={`Remove question ${firstNumber + i}`}
-                    onClick={() =>
-                      onChange(
-                        questions
-                          .filter((_, j) => j !== i)
-                          .map((item, j) =>
-                            j === 0
-                              ? { ...item, instruction: first.instruction }
-                              : item
-                          )
-                      )
+              <div key={question.key} className="space-y-1.5">
+                <div className="flex items-center gap-2">
+                  <span className="w-10 shrink-0 text-sm font-bold text-gray-500">
+                    Q{firstNumber + i}
+                  </span>
+                  <input
+                    className={inputClass}
+                    value={question.answers.join(" / ")}
+                    placeholder="Accepted answer"
+                    aria-label={`Accepted answers for question ${firstNumber + i}`}
+                    onChange={e =>
+                      setItem(i, {
+                        answers: e.target.value
+                          .split("/")
+                          .map(answer => answer.trimStart()),
+                      })
                     }
-                  >
-                    <X className="h-4 w-4 text-red-500" />
-                  </button>
-                )}
+                  />
+                  {questions.length > 1 && (
+                    <button
+                      type="button"
+                      className="rounded p-1.5 hover:bg-red-50"
+                      aria-label={`Remove question ${firstNumber + i}`}
+                      onClick={() =>
+                        onChange(
+                          questions
+                            .filter((_, j) => j !== i)
+                            .map((item, j) =>
+                              j === 0
+                                ? { ...item, instruction: first.instruction }
+                                : item
+                            )
+                        )
+                      }
+                    >
+                      <X className="h-4 w-4 text-red-500" />
+                    </button>
+                  )}
+                </div>
+                <ExplanationInput
+                  number={firstNumber + i}
+                  value={question.explanation}
+                  onChange={explanation => setItem(i, { explanation })}
+                />
               </div>
             ))}
             {canAddItem && (
@@ -1404,61 +1356,68 @@ function MatchingGroupEditor({
                   } · correct ${labeling ? "letter" : "option"}`}
             </span>
             {questions.map((question, i) => (
-              <div key={question.key} className="flex items-center gap-2">
-                <span className="w-7 shrink-0 text-sm font-bold text-gray-500">
-                  {firstNumber + i}
-                </span>
-                <input
-                  className={inputClass}
-                  value={question.prompt}
-                  placeholder={
-                    words
-                      ? words.placeholder
-                      : diagram
-                        ? "Label (optional — the number is on the diagram)"
-                        : labeling
-                          ? "e.g. Exhibition"
-                          : "Item students match to an option"
-                  }
-                  onChange={e => setItem(i, { prompt: e.target.value })}
-                />
-                <AdminSelect
-                  value={question.answers[0] ?? ""}
-                  onChange={e =>
-                    setItem(i, {
-                      answers: e.target.value ? [e.target.value] : [],
-                    })
-                  }
-                  className="w-[92px] shrink-0"
-                  aria-label={`Correct option for item ${firstNumber + i}`}
-                >
-                  <option value="">Ans</option>
-                  {options.map((_, j) => (
-                    <option key={j} value={key(j)}>
-                      {key(j)}
-                    </option>
-                  ))}
-                </AdminSelect>
-                {questions.length > 1 && (
-                  <button
-                    type="button"
-                    className="rounded p-1.5 hover:bg-red-50"
-                    aria-label={`Remove item ${firstNumber + i}`}
-                    onClick={() =>
-                      onChange(
-                        questions
-                          .filter((_, j) => j !== i)
-                          .map((item, j) =>
-                            j === 0
-                              ? { ...item, instruction: first.instruction }
-                              : item
-                          )
-                      )
+              <div key={question.key} className="space-y-1.5">
+                <div className="flex items-center gap-2">
+                  <span className="w-7 shrink-0 text-sm font-bold text-gray-500">
+                    {firstNumber + i}
+                  </span>
+                  <input
+                    className={inputClass}
+                    value={question.prompt}
+                    placeholder={
+                      words
+                        ? words.placeholder
+                        : diagram
+                          ? "Label (optional — the number is on the diagram)"
+                          : labeling
+                            ? "e.g. Exhibition"
+                            : "Item students match to an option"
                     }
+                    onChange={e => setItem(i, { prompt: e.target.value })}
+                  />
+                  <AdminSelect
+                    value={question.answers[0] ?? ""}
+                    onChange={e =>
+                      setItem(i, {
+                        answers: e.target.value ? [e.target.value] : [],
+                      })
+                    }
+                    className="w-[92px] shrink-0"
+                    aria-label={`Correct option for item ${firstNumber + i}`}
                   >
-                    <X className="h-4 w-4 text-red-500" />
-                  </button>
-                )}
+                    <option value="">Ans</option>
+                    {options.map((_, j) => (
+                      <option key={j} value={key(j)}>
+                        {key(j)}
+                      </option>
+                    ))}
+                  </AdminSelect>
+                  {questions.length > 1 && (
+                    <button
+                      type="button"
+                      className="rounded p-1.5 hover:bg-red-50"
+                      aria-label={`Remove item ${firstNumber + i}`}
+                      onClick={() =>
+                        onChange(
+                          questions
+                            .filter((_, j) => j !== i)
+                            .map((item, j) =>
+                              j === 0
+                                ? { ...item, instruction: first.instruction }
+                                : item
+                            )
+                        )
+                      }
+                    >
+                      <X className="h-4 w-4 text-red-500" />
+                    </button>
+                  )}
+                </div>
+                <ExplanationInput
+                  number={firstNumber + i}
+                  value={question.explanation}
+                  onChange={explanation => setItem(i, { explanation })}
+                />
               </div>
             ))}
             {canAddItem && (
@@ -1479,6 +1438,219 @@ function MatchingGroupEditor({
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * Start index → length of each run of True/False or Yes/No statements of one type.
+ * A statement with its own instructions starts a new run.
+ */
+function statementGroups(questions: QuestionDraft[]) {
+  const groups = new Map<number, number>();
+  let start = -1;
+  questions.forEach((question, index) => {
+    if (!FIXED_CHOICES[question.type]) {
+      start = -1;
+      return;
+    }
+    if (
+      start < 0 ||
+      question.type !== questions[start].type ||
+      question.instruction.trim()
+    ) {
+      start = index;
+      groups.set(start, 0);
+    }
+    groups.set(start, (groups.get(start) ?? 0) + 1);
+  });
+  return groups;
+}
+
+/** One card for a run of statements: the instructions once, then a line per question. */
+function StatementGroupEditor({
+  firstNumber,
+  questions,
+  types,
+  canAddItem,
+  onChange,
+  onRemove,
+}: {
+  firstNumber: number;
+  questions: QuestionDraft[];
+  /** The statement types this section can switch the group between. */
+  types: MockQuestionType[];
+  canAddItem: boolean;
+  onChange: (questions: QuestionDraft[]) => void;
+  onRemove: () => void;
+}) {
+  const [first] = questions;
+  const choices = FIXED_CHOICES[first.type] ?? [];
+  const lastNumber = firstNumber + questions.length - 1;
+  const setItem = (index: number, patch: Partial<QuestionDraft>) =>
+    onChange(
+      questions.map((question, i) =>
+        i === index ? { ...question, ...patch } : question
+      )
+    );
+  return (
+    <div className="space-y-4 rounded-[var(--radius-card)] bg-[var(--admin-card)] p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="rounded bg-gray-900 px-2 py-0.5 text-xs font-bold text-white">
+          Q{firstNumber}
+          {lastNumber > firstNumber && `–${lastNumber}`}
+        </span>
+        <AdminSelect
+          value={first.type}
+          onChange={e => {
+            const type = e.target.value as MockQuestionType;
+            onChange(
+              questions.map(question => ({ ...question, type, answers: [] }))
+            );
+          }}
+          aria-label="Question type"
+          size="sm"
+          className="w-auto min-w-[190px]"
+        >
+          {types.map(type => (
+            <option key={type} value={type}>
+              {QUESTION_TYPE_LABELS[type]}
+            </option>
+          ))}
+        </AdminSelect>
+        <button
+          type="button"
+          onClick={onRemove}
+          className="ml-auto rounded p-1.5 hover:bg-red-50"
+          aria-label="Remove this group"
+        >
+          <Trash2 className="h-4 w-4 text-red-500" />
+        </button>
+      </div>
+
+      <Field label="Instructions">
+        <InstructionInput
+          value={first.instruction}
+          onChange={instruction => setItem(0, { instruction })}
+        />
+      </Field>
+
+      <div className="space-y-2">
+        {questions.map((question, i) => (
+          <div key={question.key} className="flex flex-wrap items-center gap-2">
+            <span className="w-7 shrink-0 text-sm font-bold text-gray-500">
+              {firstNumber + i}
+            </span>
+            <textarea
+              className={cn(
+                inputClass,
+                "field-sizing-content min-h-11 min-w-0 flex-1 resize-none"
+              )}
+              rows={1}
+              value={question.prompt}
+              placeholder="Statement"
+              aria-label={`Question ${firstNumber + i}`}
+              onChange={e => setItem(i, { prompt: e.target.value })}
+            />
+            <AdminSelect
+              value={question.answers[0] ?? ""}
+              onChange={e =>
+                setItem(i, {
+                  answers: e.target.value ? [e.target.value] : [],
+                })
+              }
+              className="w-[130px] shrink-0"
+              aria-label={`Correct answer for question ${firstNumber + i}`}
+            >
+              <option value="">Answer</option>
+              {choices.map(choice => (
+                <option key={choice} value={choice}>
+                  {choice}
+                </option>
+              ))}
+            </AdminSelect>
+            <ExplanationInput
+              inline
+              number={firstNumber + i}
+              value={question.explanation}
+              onChange={explanation => setItem(i, { explanation })}
+            />
+            <button
+              type="button"
+              className="rounded p-1.5 hover:bg-red-50 disabled:invisible"
+              disabled={questions.length === 1}
+              aria-label={`Remove question ${firstNumber + i}`}
+              onClick={() => {
+                const rest = questions.filter((_, j) => j !== i);
+                // The instructions belong to the group, not the removed line.
+                rest[0] = { ...rest[0], instruction: first.instruction };
+                onChange(rest);
+              }}
+            >
+              <X className="h-4 w-4 text-red-500" />
+            </button>
+          </div>
+        ))}
+      </div>
+
+      {canAddItem && (
+        <button
+          type="button"
+          className="text-sm font-medium text-red-600 hover:underline"
+          onClick={() => onChange([...questions, newQuestion(first.type)])}
+        >
+          + Add question
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** An optional explanation, kept folded away until wanted. */
+function ExplanationInput({
+  number,
+  value,
+  onChange,
+  inline = false,
+}: {
+  number: number;
+  value: string;
+  onChange: (value: string) => void;
+  /** In a wrapping flex row: the link sits in the row and the box takes a line below it. */
+  inline?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const shown = open || !!value;
+  const box = shown && (
+    <textarea
+      className={cn(inputClass, inline && "order-last ml-9 basis-full")}
+      rows={2}
+      value={value}
+      autoFocus={open && !value}
+      placeholder="Explanation (shown after submitting in practice mode)"
+      aria-label={`Explanation for question ${number}`}
+      onChange={e => onChange(e.target.value)}
+    />
+  );
+  const link = (
+    <button
+      type="button"
+      onClick={() => setOpen(true)}
+      className={cn(
+        "text-xs text-[var(--admin-body)] underline underline-offset-2 hover:text-[var(--admin-primary)]",
+        inline ? "shrink-0 whitespace-nowrap" : "ml-10",
+        // Keeps its place in the row once open, so the lines stay aligned.
+        shown && "invisible"
+      )}
+    >
+      + Explanation
+    </button>
+  );
+  if (!inline) return shown ? box : link;
+  return (
+    <>
+      {link}
+      {box}
+    </>
   );
 }
 
@@ -2132,7 +2304,7 @@ function validate(settings: Settings, sections: SectionDraft[]) {
         0
       ) < 10
     )
-      return `${section.title} needs 10 questions before its answers can be added.`;
+      return `${section.title} needs 10 questions.`;
     if (
       settings.module === "speaking" &&
       settings.format === "full" &&
@@ -2694,6 +2866,32 @@ export default function AdminMockTestEditor() {
           />
         );
       }
+      if (FIXED_CHOICES[question.type]) {
+        const length = statementGroups(section.questions).get(questionIndex);
+        if (!length) return null;
+        const replaceGroup = (next: QuestionDraft[]) =>
+          updateQuestions(section.key, [
+            ...section.questions.slice(0, questionIndex),
+            ...next,
+            ...section.questions.slice(questionIndex + length),
+          ]);
+        return (
+          <StatementGroupEditor
+            key={question.key}
+            firstNumber={questionStartNumber(sections, sIndex, questionIndex)}
+            questions={section.questions.slice(
+              questionIndex,
+              questionIndex + length
+            )}
+            types={builderTypes.filter(type => !!FIXED_CHOICES[type])}
+            canAddItem={partTotal < maxQuestions}
+            onChange={replaceGroup}
+            onRemove={() =>
+              confirm("Remove this question group?") && replaceGroup([])
+            }
+          />
+        );
+      }
       return isCompletionType(question.type) ? null : (
         <QuestionEditor
           key={question.key}
@@ -2742,6 +2940,19 @@ export default function AdminMockTestEditor() {
     const answerKey = section.questions.map((question, questionIndex) => {
       if (!isCompletionType(question.type)) return null;
       const number = questionStartNumber(sections, sIndex, questionIndex);
+      const explanation = (
+        <ExplanationInput
+          number={number}
+          value={question.explanation}
+          onChange={value =>
+            updateSection(section.key, {
+              questions: section.questions.map(x =>
+                x.key === question.key ? { ...x, explanation: value } : x
+              ),
+            })
+          }
+        />
+      );
       if (hasOptionBox(question.type)) {
         const length = optionBoxGroups(section.questions).get(questionIndex);
         const group = length
@@ -2819,22 +3030,26 @@ export default function AdminMockTestEditor() {
                 }
               />
             )}
+            {explanation}
           </Fragment>
         );
       }
       return (
-        <CompletionAnswerInput
-          key={question.key}
-          number={number}
-          answers={question.answers}
-          onChange={answers =>
-            updateSection(section.key, {
-              questions: section.questions.map(x =>
-                x.key === question.key ? { ...x, answers } : x
-              ),
-            })
-          }
-        />
+        <Fragment key={question.key}>
+          <CompletionAnswerInput
+            key={question.key}
+            number={number}
+            answers={question.answers}
+            onChange={answers =>
+              updateSection(section.key, {
+                questions: section.questions.map(x =>
+                  x.key === question.key ? { ...x, answers } : x
+                ),
+              })
+            }
+          />
+          {explanation}
+        </Fragment>
       );
     });
     return (
@@ -3112,6 +3327,7 @@ export default function AdminMockTestEditor() {
                 {settings.format === "full" && section.audioUrl && (
                   <Field
                     group
+                    heading
                     label="2. Add questions"
                     hint="Write the question content visually. Choosing “Create new answer box” automatically creates its answer-key entry below."
                   >
@@ -3166,6 +3382,7 @@ export default function AdminMockTestEditor() {
             {settings.format === "full" && settings.module === "reading" && (
               <Field
                 group
+                heading
                 label="Questions"
                 hint="Choose a question type for each group. Completion types are written in the editor with “+ Answer box”."
               >
@@ -3396,27 +3613,16 @@ export default function AdminMockTestEditor() {
                         Math.max(1, choiceSelectionCount(question.type)),
                       0
                     ) < 10)) ||
-                (usesBuilder && !section.questions.length) ||
+                usesBuilder ||
                 settings.module === "writing" ||
                 (settings.module === "speaking" && settings.format === "full")
                   ? "hidden"
                   : ""
               }`}
             >
-              {usesBuilder && section.questions.length > 0 && (
-                <div className="pb-1 pt-2">
-                  <h4 className="text-sm font-semibold text-[#30363d]">
-                    {settings.module === "listening" ? "3. " : ""}Add answers
-                    and explanations
-                  </h4>
-                  <p className="mt-1 text-xs text-[#747d87]">
-                    Set each accepted answer and optionally add an explanation
-                    shown after submission in practice mode.
-                  </p>
-                </div>
-              )}
-              {/* Writing tasks and full Speaking parts edit their questions above. */}
-              {(settings.module === "writing" ||
+              {/* Writing, full Speaking and the builder edit their questions and answers above. */}
+              {(usesBuilder ||
+              settings.module === "writing" ||
               (settings.module === "speaking" && settings.format === "full")
                 ? []
                 : section.questions
@@ -3465,7 +3671,6 @@ export default function AdminMockTestEditor() {
                     number={numberLabel}
                     question={question}
                     module={settings.module}
-                    part={usesBuilder ? "answers" : undefined}
                     startsGroup={
                       section.questions[section.questions.indexOf(question) - 1]
                         ?.type !== question.type
