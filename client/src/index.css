@@ -1220,3 +1220,13 @@
   color: #1e272e;
   text-decoration: underline;
 }
+
+/*
+ * Open dropdowns and dialogs lock scrolling by hiding the page scrollbar, which makes it blink away.
+ * Keep it: wheel and touch scrolling stay blocked by the lock itself. Unlayered and more specific so
+ * it beats the lock's own !important rule.
+ */
+html body[data-scroll-locked] {
+  overflow: visible !important;
+  margin-right: 0 !important;
+}
