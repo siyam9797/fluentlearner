@@ -4,8 +4,9 @@
  *   npm run sync:live            # from https://fluentlearner.com
  *   LIVE_URL=https://… npm run sync:live
  *
- * Replaces courses, success stories, batches and payment methods (keeping live IDs),
- * and overwrites site settings with the live values. Images referenced under the live
+ * Replaces courses, success stories and batches (keeping live IDs), and writes the live
+ * site settings over the local ones, adding any that are missing. Payment methods are not
+ * public, so they stay as they are. Images referenced under the live
  * /uploads/ path are downloaded into UPLOAD_DIR and re-pointed at the local copy.
  * Enrollments, users and admin accounts are never touched (they aren't public).
  * A JSON backup of every affected table is written to .local-backups/ first.
@@ -15,7 +16,10 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import mysql from "mysql2/promise";
 
-const LIVE_URL = (process.env.LIVE_URL ?? "https://fluentlearner.com").replace(/\/+$/, "");
+const LIVE_URL = (process.env.LIVE_URL ?? "https://fluentlearner.com").replace(
+  /\/+$/,
+  ""
+);
 const UPLOAD_DIR = process.env.UPLOAD_DIR ?? "client/public/uploads";
 const PUBLIC_UPLOAD_URL = process.env.PUBLIC_UPLOAD_URL ?? "/uploads";
 const databaseUrl = process.env.DATABASE_URL;
@@ -40,9 +44,11 @@ const liveSettings = await fetchProcedure("siteSettings.getAll");
 const uploadPrefix = `${LIVE_URL}/uploads/`;
 const imageMap = new Map();
 const collect = value => {
-  if (typeof value === "string" && value.startsWith(uploadPrefix)) imageMap.set(value, null);
+  if (typeof value === "string" && value.startsWith(uploadPrefix))
+    imageMap.set(value, null);
 };
-for (const rows of Object.values(live)) for (const row of rows) Object.values(row).forEach(collect);
+for (const rows of Object.values(live))
+  for (const row of rows) Object.values(row).forEach(collect);
 Object.values(liveSettings).forEach(collect);
 
 for (const url of imageMap.keys()) {
@@ -53,7 +59,9 @@ for (const url of imageMap.keys()) {
   } catch {
     const res = await fetch(url);
     if (!res.ok) {
-      console.warn(`  ! could not download ${url} (HTTP ${res.status}) — keeping the live URL`);
+      console.warn(
+        `  ! could not download ${url} (HTTP ${res.status}) — keeping the live URL`
+      );
       imageMap.set(url, url);
       continue;
     }
@@ -63,16 +71,25 @@ for (const url of imageMap.keys()) {
   imageMap.set(url, `${PUBLIC_UPLOAD_URL}/${rel}`);
 }
 console.log(`Images: ${imageMap.size} mirrored into ${UPLOAD_DIR}`);
-const localise = value => (typeof value === "string" && imageMap.has(value) ? imageMap.get(value) : value);
+const localise = value =>
+  typeof value === "string" && imageMap.has(value)
+    ? imageMap.get(value)
+    : value;
 
 // ---- 3. Write to the local database ----------------------------------------
 const connection = await mysql.createConnection(databaseUrl);
 
-const backupDir = path.join(".local-backups", new Date().toISOString().replace(/[:.]/g, "-"));
+const backupDir = path.join(
+  ".local-backups",
+  new Date().toISOString().replace(/[:.]/g, "-")
+);
 await fs.mkdir(backupDir, { recursive: true });
 for (const table of [...Object.keys(live), "site_settings"]) {
   const [rows] = await connection.query(`SELECT * FROM \`${table}\``);
-  await fs.writeFile(path.join(backupDir, `${table}.json`), JSON.stringify(rows, null, 2));
+  await fs.writeFile(
+    path.join(backupDir, `${table}.json`),
+    JSON.stringify(rows, null, 2)
+  );
 }
 console.log(`Backup of current local data: ${backupDir}`);
 
@@ -84,14 +101,20 @@ function toColumnValue(value, column) {
   if (value === undefined) return undefined;
   if (value === null) return null;
   if (typeof value === "object") return JSON.stringify(value);
-  if ((column === "createdAt" || column === "updatedAt") && ISO_DATE.test(value)) return new Date(value);
+  if (
+    ["createdAt", "updatedAt", "offerEndsAt"].includes(column) &&
+    ISO_DATE.test(value)
+  )
+    return new Date(value);
   return localise(value);
 }
 
 await connection.beginTransaction();
 try {
   for (const [table, rows] of Object.entries(live)) {
-    const [columnInfo] = await connection.query(`SHOW COLUMNS FROM \`${table}\``);
+    const [columnInfo] = await connection.query(
+      `SHOW COLUMNS FROM \`${table}\``
+    );
     const columns = columnInfo.map(c => c.Field);
     await connection.query(`DELETE FROM \`${table}\``);
     for (const row of rows) {
@@ -104,7 +127,7 @@ try {
       const keys = Object.keys(values);
       await connection.query(
         `INSERT INTO \`${table}\` (${keys.map(k => `\`${k}\``).join(", ")}) VALUES (${keys.map(() => "?").join(", ")})`,
-        keys.map(k => values[k]),
+        keys.map(k => values[k])
       );
     }
     console.log(`${table}: ${rows.length} rows`);
@@ -112,13 +135,13 @@ try {
 
   let settingsUpdated = 0;
   for (const [key, value] of Object.entries(liveSettings)) {
-    const [result] = await connection.query("UPDATE site_settings SET settingValue = ? WHERE settingKey = ?", [
-      localise(value),
-      key,
-    ]);
-    settingsUpdated += result.affectedRows;
+    await connection.query(
+      "INSERT INTO site_settings (settingKey, settingValue) VALUES (?, ?) ON DUPLICATE KEY UPDATE settingValue = VALUES(settingValue)",
+      [key, localise(value)]
+    );
+    settingsUpdated += 1;
   }
-  console.log(`site_settings: ${settingsUpdated} keys updated`);
+  console.log(`site_settings: ${settingsUpdated} keys synced`);
 
   await connection.commit();
 } catch (error) {
