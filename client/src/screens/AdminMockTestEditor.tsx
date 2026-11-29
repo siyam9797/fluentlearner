@@ -2321,6 +2321,7 @@ export default function AdminMockTestEditor() {
 
   const header = (
     <AdminPageHeader
+      sticky
       title={
         testId
           ? "Edit test"
