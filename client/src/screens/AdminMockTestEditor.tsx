@@ -1665,19 +1665,15 @@ function CompletionAnswerInput({
   onChange: (answers: string[]) => void;
 }) {
   return (
-    <label className="flex items-center gap-3">
-      <span className="w-10 shrink-0 text-sm font-bold text-gray-500">
-        Q{number}
-      </span>
-      <input
-        className={inputClass}
-        value={answers.join(" / ")}
-        placeholder="Accepted answers, e.g. library / the library"
-        onChange={e =>
-          onChange(e.target.value.split("/").map(answer => answer.trimStart()))
-        }
-      />
-    </label>
+    <input
+      className={cn(inputClass, "min-w-0 flex-1")}
+      value={answers.join(" / ")}
+      placeholder="Accepted answers, e.g. library / the library"
+      aria-label={`Accepted answers for question ${number}`}
+      onChange={e =>
+        onChange(e.target.value.split("/").map(answer => answer.trimStart()))
+      }
+    />
   );
 }
 
@@ -2274,6 +2270,10 @@ function validate(settings: Settings, sections: SectionDraft[]) {
     if (bare >= 0)
       return `Passage ${bare + 1} has no questions. Add them before publishing, or switch Published off.`;
   }
+  // A draft can be saved with answers still to fill in; publishing needs them all.
+  const needsAnswers = settings.isPublished;
+  const missing = (message: string) =>
+    `${message} Or switch Published off to save a draft.`;
   let n = 0;
   for (const [sectionIndex, section] of sections.entries()) {
     // Part 2's questions take their cue card from the part's rich text.
@@ -2327,25 +2327,26 @@ function validate(settings: Settings, sections: SectionDraft[]) {
       )
         return `Question ${n} has no prompt.`;
       const selectionCount = choiceSelectionCount(q.type);
-      if (q.type === "diagram_labeling" && !q.options.length) {
-        if (!q.answers.some(a => a.trim()))
-          return `Add at least one accepted answer for question ${n}.`;
-      } else if (selectionCount) {
+      if (selectionCount) {
         if (q.options.filter(o => o.trim()).length < 2)
           return `Question ${n} needs at least two options.`;
-        if (q.answers.length !== selectionCount)
-          return `Choose ${selectionCount} correct ${selectionCount === 1 ? "option" : "options"} for question ${n}.`;
+        if (needsAnswers && q.answers.length !== selectionCount)
+          return missing(
+            `Choose ${selectionCount} correct ${selectionCount === 1 ? "option" : "options"} for question ${n}.`
+          );
       }
-      if ((q.type === "tfng" || q.type === "ynng") && !q.answers[0])
-        return `Choose the correct answer for question ${n}.`;
       if (
         hasOptionBox(q.type) &&
         q.options.length &&
         q.options.filter(o => o.trim()).length < 2
       )
         return `Question ${n}'s options box needs at least two options.`;
-      if (isCompletionType(q.type) && !q.answers.some(a => a.trim()))
-        return `Add at least one accepted answer for question ${n}.`;
+      if (
+        needsAnswers &&
+        isAutoMarkedModule(settings.module) &&
+        !q.answers.some(a => a.trim())
+      )
+        return missing(`Add the answer for question ${n}.`);
     }
   }
   if (
@@ -2942,12 +2943,35 @@ export default function AdminMockTestEditor() {
       const number = questionStartNumber(sections, sIndex, questionIndex);
       const explanation = (
         <ExplanationInput
+          inline
           number={number}
           value={question.explanation}
           onChange={value =>
             updateSection(section.key, {
               questions: section.questions.map(x =>
                 x.key === question.key ? { ...x, explanation: value } : x
+              ),
+            })
+          }
+        />
+      );
+      const row = (control: ReactNode) => (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="w-7 shrink-0 text-sm font-bold text-gray-500">
+            {number}
+          </span>
+          {control}
+          {explanation}
+        </div>
+      );
+      const written = (
+        <CompletionAnswerInput
+          number={number}
+          answers={question.answers}
+          onChange={answers =>
+            updateSection(section.key, {
+              questions: section.questions.map(x =>
+                x.key === question.key ? { ...x, answers } : x
               ),
             })
           }
@@ -2985,12 +3009,10 @@ export default function AdminMockTestEditor() {
                 }
               />
             )}
-            {question.options.length > 0 && (
-              <label className="flex items-center gap-3">
-                <span className="w-10 shrink-0 text-sm font-bold text-gray-500">
-                  Q{number}
-                </span>
+            {row(
+              question.options.length > 0 ? (
                 <AdminSelect
+                  className="min-w-0 flex-1"
                   value={question.answers[0] ?? ""}
                   onChange={e =>
                     updateSection(section.key, {
@@ -3014,43 +3036,14 @@ export default function AdminMockTestEditor() {
                     </option>
                   ))}
                 </AdminSelect>
-              </label>
+              ) : (
+                written
+              )
             )}
-            {question.options.length === 0 && (
-              <CompletionAnswerInput
-                key={question.key}
-                number={number}
-                answers={question.answers}
-                onChange={answers =>
-                  updateSection(section.key, {
-                    questions: section.questions.map(x =>
-                      x.key === question.key ? { ...x, answers } : x
-                    ),
-                  })
-                }
-              />
-            )}
-            {explanation}
           </Fragment>
         );
       }
-      return (
-        <Fragment key={question.key}>
-          <CompletionAnswerInput
-            key={question.key}
-            number={number}
-            answers={question.answers}
-            onChange={answers =>
-              updateSection(section.key, {
-                questions: section.questions.map(x =>
-                  x.key === question.key ? { ...x, answers } : x
-                ),
-              })
-            }
-          />
-          {explanation}
-        </Fragment>
-      );
+      return <Fragment key={question.key}>{row(written)}</Fragment>;
     });
     return (
       <ListeningLayoutBuilder

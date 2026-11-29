@@ -432,7 +432,7 @@ export async function copyModuleContent(sourceId: number, targetId: number) {
 
 export async function setTestPublished(testId: number, isPublished: boolean) {
   const database = await db();
-  if (isPublished) await assertHasQuestions(testId);
+  if (isPublished) await assertReadyToPublish(testId);
   await database
     .update(mockTests)
     .set({ isPublished })
@@ -440,11 +440,21 @@ export async function setTestPublished(testId: number, isPublished: boolean) {
 }
 
 /**
- * Drafts may be saved with only audio (Listening) or only passages (Reading), so check
- * before students see one.
+ * Drafts may be saved with only audio (Listening) or only passages (Reading), or with answers
+ * still to fill in, so check before students see one.
  */
-async function assertHasQuestions(testId: number) {
+async function assertReadyToPublish(testId: number) {
   const test = await getTestTree(testId);
+  if (test && isAutoMarkedModule(test.module)) {
+    const unanswered = test.sections
+      .flatMap(s => s.questions)
+      .filter(q => !q.answers?.some(a => a.trim())).length;
+    if (unanswered)
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: `Add the answers before publishing: ${unanswered} question${unanswered === 1 ? " has" : "s have"} none`,
+      });
+  }
   if (test?.module === "reading") {
     if (
       !test.sections.some(s => s.questions.length) ||

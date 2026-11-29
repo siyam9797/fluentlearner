@@ -135,23 +135,23 @@ export default function ListeningLayoutBuilder({
         node: (
           <div
             key={`group-${index}`}
-            className="space-y-4 rounded-[var(--radius-card)] border border-[var(--admin-border)] p-4 sm:p-5"
+            className="space-y-4 rounded-[var(--radius-card)] bg-[var(--admin-card)] p-4"
           >
-            <div className="flex items-center gap-3">
-              <p className="min-w-0 flex-1 text-sm font-semibold text-[#30363d]">
+            {/* The same header as the other question cards: range, type, remove. */}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded bg-gray-900 px-2 py-0.5 text-xs font-bold text-white">
                 {numbers.length
-                  ? `Questions ${first}${last > first ? `–${last}` : ""}`
+                  ? `Q${first}${last > first ? `–${last}` : ""}`
                   : "New group"}
-                {type && (
-                  <span className="font-normal text-[#747d87]">
-                    {" "}
-                    · {QUESTION_TYPE_LABELS[type]}
-                  </span>
-                )}
-              </p>
+              </span>
+              {type && (
+                <span className="text-sm text-[var(--admin-heading)]">
+                  {QUESTION_TYPE_LABELS[type]}
+                </span>
+              )}
               <button
                 type="button"
-                className="rounded p-1.5 hover:bg-red-50"
+                className="ml-auto rounded p-1.5 hover:bg-red-50"
                 aria-label="Remove this group"
                 onClick={() =>
                   (!numbers.length ||
@@ -167,8 +167,8 @@ export default function ListeningLayoutBuilder({
               </button>
             </div>
             <div>
-              <span className="mb-1.5 block text-xs font-medium text-[#30363d]">
-                Instructions for this group
+              <span className="mb-1 block text-sm font-medium text-gray-700">
+                Instructions
               </span>
               <InstructionInput
                 value={group.instruction}
@@ -189,14 +189,14 @@ export default function ListeningLayoutBuilder({
               onCreate={() => 0}
             />
             {group.members.length > 0 && (
-              <div className="space-y-2 rounded-[var(--radius-card)] bg-[var(--admin-card)] p-4">
-                <p className="text-sm font-medium text-[#30363d]">Answer key</p>
+              <div className="space-y-2">
+                <p className="text-sm font-medium text-gray-700">Answers</p>
                 <p className="text-xs text-[#747d87]">
                   Separate alternative answers with “/”. Matching ignores
                   capitals and surrounding punctuation.
                 </p>
                 {group.members.map(member => (
-                  <div key={member.key} className="space-y-4">
+                  <div key={member.key} className="space-y-2">
                     {member.answerKey}
                   </div>
                 ))}
