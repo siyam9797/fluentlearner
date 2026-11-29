@@ -1201,3 +1201,9 @@
     }
   }
 }
+
+/* Test-screen highlighting (components/student/Highlightable.tsx). */
+::highlight(exam-highlight) {
+  background-color: #ffe45c;
+  color: #1e272e;
+}

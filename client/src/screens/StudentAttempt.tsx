@@ -29,6 +29,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
 import StudentShell from "@/components/student/StudentShell";
 import Recorder from "@/components/student/Recorder";
+import Highlightable from "@/components/student/Highlightable";
 import { DecorSquare, HvActionButton } from "@/components/home-v2/primitives";
 import { trpc, type RouterOutputs } from "@/lib/trpc";
 import { Link, useLocation } from "@/lib/router";
@@ -68,8 +69,78 @@ type AnswerState = Record<
 
 const AUTOSAVE_MS = 4000;
 
+const AUDIO_SPEEDS = [0.75, 1, 1.25, 1.5];
+
+/** Practice only: the real test always plays at normal speed. */
+function SpeedSelect({
+  speed,
+  onChange,
+}: {
+  speed: number;
+  onChange: (speed: number) => void;
+}) {
+  return (
+    <label className="flex flex-none items-center gap-2 text-sm">
+      Speed
+      <select
+        value={speed}
+        onChange={e => onChange(Number(e.target.value))}
+        className="h-9 rounded-[4px] border border-ink/30 bg-white px-2 text-ink"
+      >
+        {AUDIO_SPEEDS.map(value => (
+          <option key={value} value={value}>
+            {value}×
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/** Listening audio in practice: pause, seek and change speed freely. */
+function PracticeAudioPlayer({
+  src,
+  speed,
+  onSpeedChange,
+}: {
+  src: string;
+  speed: number;
+  onSpeedChange: (speed: number) => void;
+}) {
+  const audio = useRef<HTMLAudioElement>(null);
+  useEffect(() => {
+    if (!audio.current) return;
+    // The default rate survives the file (re)loading; the current rate applies at once.
+    audio.current.defaultPlaybackRate = speed;
+    audio.current.playbackRate = speed;
+  }, [speed]);
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <audio
+        ref={audio}
+        controls
+        preload="auto"
+        src={src}
+        className="min-w-[220px] flex-1"
+        controlsList="nodownload noplaybackrate"
+      />
+      <SpeedSelect speed={speed} onChange={onSpeedChange} />
+    </div>
+  );
+}
+
 /** Turns a listening script into playable audio without requiring a hosted audio file. */
-function ScriptedAudioPlayer({ text, exam }: { text: string; exam: boolean }) {
+function ScriptedAudioPlayer({
+  text,
+  exam,
+  speed,
+  onSpeedChange,
+}: {
+  text: string;
+  exam: boolean;
+  speed: number;
+  onSpeedChange: (speed: number) => void;
+}) {
   const [playing, setPlaying] = useState(false);
   const [showTranscript, setShowTranscript] = useState(false);
   const [supported, setSupported] = useState(true);
@@ -85,7 +156,7 @@ function ScriptedAudioPlayer({ text, exam }: { text: string; exam: boolean }) {
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = "en-GB";
-    utterance.rate = 0.92;
+    utterance.rate = exam ? 0.92 : 0.92 * speed;
     const voices = window.speechSynthesis.getVoices();
     utterance.voice =
       voices.find(voice => voice.lang.toLowerCase().startsWith("en-gb")) ??
@@ -136,6 +207,10 @@ function ScriptedAudioPlayer({ text, exam }: { text: string; exam: boolean }) {
                     : "Press play when you are ready"}
           </p>
         </div>
+        {!exam && (
+          // A change takes effect the next time the script is played.
+          <SpeedSelect speed={speed} onChange={onSpeedChange} />
+        )}
         {!exam && (
           <HvActionButton
             onClick={play}
@@ -1727,24 +1802,33 @@ function WritingExam({
           aria-label="Task"
           className="min-h-0 overflow-y-auto px-6 py-6 lg:w-[var(--task-width)] lg:flex-none lg:px-8"
         >
-          {sectionIndex === 0 && test.format === "answer_sheet" && (
-            <div className="mb-6 [&>div]:mt-0">
-              <BookBanner test={test} />
-            </div>
-          )}
-          {section.content && <SectionContent content={section.content} />}
-          {question?.prompt?.trim() && (
-            <p className="mt-4 whitespace-pre-line text-[17px] leading-[1.75]">
-              {question.prompt}
-            </p>
-          )}
-          {section.imageUrl && (
-            <img
-              src={section.imageUrl}
-              alt="Task visual"
-              className="mt-6 w-full rounded"
-            />
-          )}
+          <Highlightable
+            key={section.id}
+            storageKey={
+              view.attempt.id
+                ? `exam-highlight:${view.attempt.id}:${section.id}:task`
+                : undefined
+            }
+          >
+            {sectionIndex === 0 && test.format === "answer_sheet" && (
+              <div className="mb-6 [&>div]:mt-0">
+                <BookBanner test={test} />
+              </div>
+            )}
+            {section.content && <SectionContent content={section.content} />}
+            {question?.prompt?.trim() && (
+              <p className="mt-4 whitespace-pre-line text-[17px] leading-[1.75]">
+                {question.prompt}
+              </p>
+            )}
+            {section.imageUrl && (
+              <img
+                src={section.imageUrl}
+                alt="Task visual"
+                className="mt-6 w-full rounded"
+              />
+            )}
+          </Highlightable>
         </section>
 
         <div
@@ -1865,6 +1949,8 @@ function ExamRunner({ view }: { view: View }) {
     )
   );
   const [sectionIndex, setSectionIndex] = useState(0);
+  // Practice listening speed, kept while moving between parts.
+  const [speed, setSpeed] = useState(1);
   // The answer box picked for tap-to-assign; shared by the passage and the question list.
   const [activeBox, setActiveBox] = useState<number | null>(null);
   const [saveState, setSaveState] = useState<
@@ -2073,6 +2159,11 @@ function ExamRunner({ view }: { view: View }) {
       />
     );
 
+  // Highlights are saved per attempt and part; admin previews (id 0) don't keep them.
+  const highlightKey = (pane: string) =>
+    attempt.id
+      ? `exam-highlight:${attempt.id}:${section.id}:${pane}`
+      : undefined;
   const sheet =
     test.format === "answer_sheet" && isAutoMarkedModule(test.module);
   // Matching Headings boxes written into the passage ([[n]] above each paragraph).
@@ -2333,13 +2424,11 @@ function ExamRunner({ view }: { view: View }) {
               }
             />
           ) : (
-            <audio
+            <PracticeAudioPlayer
               key={section.id}
-              controls
-              preload="auto"
               src={section.audioUrl}
-              className="w-full"
-              controlsList="nodownload noplaybackrate"
+              speed={speed}
+              onSpeedChange={setSpeed}
             />
           )}
         </div>
@@ -2359,9 +2448,11 @@ function ExamRunner({ view }: { view: View }) {
               onFocusCapture={follow}
               className="min-h-0 overflow-y-auto px-6 py-6 lg:w-[var(--task-width)] lg:flex-none lg:px-8"
             >
-              {banner}
-              {diagram}
-              {passage}
+              <Highlightable storageKey={highlightKey("passage")}>
+                {banner}
+                {diagram}
+                {passage}
+              </Highlightable>
             </section>
             <div
               role="separator"
@@ -2381,23 +2472,27 @@ function ExamRunner({ view }: { view: View }) {
           onFocusCapture={follow}
           className="min-h-0 min-w-0 flex-1 overflow-y-auto px-6 py-6 lg:px-8"
         >
-          {!sideBySide && (
-            <>
-              {banner}
-              {passage && <div className="mb-8">{passage}</div>}
-              {diagram}
-            </>
-          )}
-          {scriptedListening && (
-            <div className="mb-6">
-              <ScriptedAudioPlayer
-                key={section.id}
-                text={section.content!}
-                exam={attempt.mode === "exam"}
-              />
-            </div>
-          )}
-          {questionsBlock}
+          <Highlightable storageKey={highlightKey("questions")}>
+            {!sideBySide && (
+              <>
+                {banner}
+                {passage && <div className="mb-8">{passage}</div>}
+                {diagram}
+              </>
+            )}
+            {scriptedListening && (
+              <div className="mb-6">
+                <ScriptedAudioPlayer
+                  key={section.id}
+                  text={section.content!}
+                  exam={attempt.mode === "exam"}
+                  speed={speed}
+                  onSpeedChange={setSpeed}
+                />
+              </div>
+            )}
+            {questionsBlock}
+          </Highlightable>
         </section>
       </div>
 
