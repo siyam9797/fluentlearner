@@ -781,6 +781,7 @@ function QuestionEditor({
   onMove,
   part,
   typeOptions,
+  startsGroup,
 }: {
   number: number | string;
   question: QuestionDraft;
@@ -795,7 +796,13 @@ function QuestionEditor({
   part?: "content" | "answers";
   /** Types the dropdown offers; defaults to every type of the module. */
   typeOptions?: MockQuestionType[];
+  /** First question of a run of one type: the only one that needs the instructions box. */
+  startsGroup: boolean;
 }) {
+  const [addingInstructions, setAddingInstructions] = useState(false);
+  // A later question keeps its box if it already has text, as that starts a new group.
+  const showInstructions =
+    startsGroup || addingInstructions || !!question.instruction.trim();
   const locked = part !== undefined;
   const editable = !locked || part === "content";
   const set = (patch: Partial<QuestionDraft>) =>
@@ -891,10 +898,11 @@ function QuestionEditor({
       {(module === "listening" ||
         module === "speaking" ||
         part === "content") &&
-        part !== "answers" && (
+        part !== "answers" &&
+        (showInstructions ? (
           <Field
             label="Instructions"
-            hint="Shown before this question. For a group, keep this on the first question only."
+            hint="Shown once, above this question and the ones of the same type after it."
             className="mb-3"
           >
             <InstructionInput
@@ -902,7 +910,15 @@ function QuestionEditor({
               onChange={instruction => set({ instruction })}
             />
           </Field>
-        )}
+        ) : (
+          <button
+            type="button"
+            onClick={() => setAddingInstructions(true)}
+            className="mb-3 text-xs text-[var(--admin-body)] underline underline-offset-2 hover:text-[var(--admin-primary)]"
+          >
+            + New instructions from this question
+          </button>
+        ))}
 
       {part !== "answers" && (
         <Field
@@ -2685,6 +2701,9 @@ export default function AdminMockTestEditor() {
           question={question}
           module={settings.module}
           part="content"
+          startsGroup={
+            section.questions[questionIndex - 1]?.type !== question.type
+          }
           typeOptions={builderTypes.filter(
             type =>
               !isCompletionType(type) &&
@@ -3447,6 +3466,10 @@ export default function AdminMockTestEditor() {
                     question={question}
                     module={settings.module}
                     part={usesBuilder ? "answers" : undefined}
+                    startsGroup={
+                      section.questions[section.questions.indexOf(question) - 1]
+                        ?.type !== question.type
+                    }
                     onChange={q =>
                       updateSection(section.key, {
                         questions: section.questions.map(x =>
