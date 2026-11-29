@@ -1132,6 +1132,8 @@ function MatchingGroupEditor({
   onChange,
   onRemove,
   media,
+  types,
+  onRetype,
 }: {
   firstNumber: number;
   questions: QuestionDraft[];
@@ -1140,6 +1142,8 @@ function MatchingGroupEditor({
   onRemove: () => void;
   /** Labeling groups: the map / plan / diagram upload. */
   media?: ReactNode;
+  types: MockQuestionType[];
+  onRetype: (type: MockQuestionType) => void;
 }) {
   const [first] = questions;
   const labeling = GRID_LABELING_TYPES.includes(first.type);
@@ -1173,9 +1177,7 @@ function MatchingGroupEditor({
           Q{firstNumber}
           {lastNumber > firstNumber ? `–${lastNumber}` : ""}
         </span>
-        <span className="text-sm text-gray-600">
-          {QUESTION_TYPE_LABELS[first.type]}
-        </span>
+        <TypeSelect value={first.type} types={types} onChange={onRetype} />
         <button
           type="button"
           onClick={onRemove}
@@ -1441,15 +1443,78 @@ function MatchingGroupEditor({
   );
 }
 
+/** The question type dropdown at the top of a set's card. */
+function TypeSelect({
+  value,
+  types,
+  onChange,
+}: {
+  value: MockQuestionType;
+  types: MockQuestionType[];
+  onChange: (type: MockQuestionType) => void;
+}) {
+  return (
+    <AdminSelect
+      value={value}
+      onChange={e => onChange(e.target.value as MockQuestionType)}
+      aria-label="Question type"
+      size="sm"
+      className="w-auto min-w-[190px]"
+    >
+      {types.map(type => (
+        <option key={type} value={type}>
+          {QUESTION_TYPE_LABELS[type]}
+        </option>
+      ))}
+    </AdminSelect>
+  );
+}
+
 /**
- * Start index → length of each run of True/False or Yes/No statements of one type.
- * A statement with its own instructions starts a new run.
+ * A set of matching, statement or choice questions as another of those types: the question text
+ * and explanations stay; answers belong to the old choices, so they are cleared.
  */
-function statementGroups(questions: QuestionDraft[]) {
+function retypeQuestions(
+  questions: QuestionDraft[],
+  type: MockQuestionType,
+  instructions: Partial<Record<MockQuestionType, string>>
+) {
+  const [first] = questions;
+  const worded = first.options.filter(option => option.trim()).length >= 2;
+  const options = FIXED_CHOICES[type]
+    ? []
+    : LETTER_ONLY_TYPES.includes(type)
+      ? mapLetters(9)
+      : worded && !LETTER_ONLY_TYPES.includes(first.type)
+        ? first.options
+        : choiceSelectionCount(type)
+          ? ["", "", "", ""]
+          : ["", "", ""];
+  // Swap the standard wording; instructions the admin wrote themselves stay.
+  const standard =
+    !first.instruction.trim() || first.instruction === instructions[first.type];
+  return questions.map((question, index) => ({
+    ...question,
+    type,
+    options: [...options],
+    answers: [],
+    points: Math.max(1, choiceSelectionCount(type)),
+    instruction:
+      index === 0 && standard
+        ? (instructions[type] ?? question.instruction)
+        : question.instruction,
+  }));
+}
+
+/**
+ * Start index → length of each run of True/False, Yes/No or multiple choice questions of one
+ * type. A question with its own instructions starts a new run.
+ */
+function setGroups(questions: QuestionDraft[]) {
   const groups = new Map<number, number>();
   let start = -1;
   questions.forEach((question, index) => {
-    if (!FIXED_CHOICES[question.type]) {
+    if (!FIXED_CHOICES[question.type] && !choiceSelectionCount(question.type)) {
       start = -1;
       return;
     }
@@ -1474,14 +1539,16 @@ function StatementGroupEditor({
   canAddItem,
   onChange,
   onRemove,
+  onRetype,
 }: {
   firstNumber: number;
   questions: QuestionDraft[];
-  /** The statement types this section can switch the group between. */
+  /** The types this set can be changed to. */
   types: MockQuestionType[];
   canAddItem: boolean;
   onChange: (questions: QuestionDraft[]) => void;
   onRemove: () => void;
+  onRetype: (type: MockQuestionType) => void;
 }) {
   const [first] = questions;
   const choices = FIXED_CHOICES[first.type] ?? [];
@@ -1499,24 +1566,7 @@ function StatementGroupEditor({
           Q{firstNumber}
           {lastNumber > firstNumber && `–${lastNumber}`}
         </span>
-        <AdminSelect
-          value={first.type}
-          onChange={e => {
-            const type = e.target.value as MockQuestionType;
-            onChange(
-              questions.map(question => ({ ...question, type, answers: [] }))
-            );
-          }}
-          aria-label="Question type"
-          size="sm"
-          className="w-auto min-w-[190px]"
-        >
-          {types.map(type => (
-            <option key={type} value={type}>
-              {QUESTION_TYPE_LABELS[type]}
-            </option>
-          ))}
-        </AdminSelect>
+        <TypeSelect value={first.type} types={types} onChange={onRetype} />
         <button
           type="button"
           onClick={onRemove}
@@ -1588,6 +1638,190 @@ function StatementGroupEditor({
             >
               <X className="h-4 w-4 text-red-500" />
             </button>
+          </div>
+        ))}
+      </div>
+
+      {canAddItem && (
+        <button
+          type="button"
+          className="text-sm font-medium text-red-600 hover:underline"
+          onClick={() => onChange([...questions, newQuestion(first.type)])}
+        >
+          + Add question
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** One card for a run of multiple choice questions: the instructions once, then each question. */
+function ChoiceGroupEditor({
+  firstNumber,
+  questions,
+  types,
+  canAddItem,
+  onChange,
+  onRemove,
+  onRetype,
+}: {
+  firstNumber: number;
+  questions: QuestionDraft[];
+  /** The types this set can be changed to. */
+  types: MockQuestionType[];
+  canAddItem: boolean;
+  onChange: (questions: QuestionDraft[]) => void;
+  onRemove: () => void;
+  onRetype: (type: MockQuestionType) => void;
+}) {
+  const [first] = questions;
+  const picks = choiceSelectionCount(first.type);
+  // "Choose TWO" takes two question numbers.
+  const numberOf = (index: number) => firstNumber + index * picks;
+  const label = (index: number) =>
+    picks > 1
+      ? `${numberOf(index)}–${numberOf(index) + picks - 1}`
+      : String(numberOf(index));
+  const lastNumber = numberOf(questions.length) - 1;
+  const setItem = (index: number, patch: Partial<QuestionDraft>) =>
+    onChange(
+      questions.map((question, i) =>
+        i === index ? { ...question, ...patch } : question
+      )
+    );
+  return (
+    <div className="space-y-4 rounded-[var(--radius-card)] bg-[var(--admin-card)] p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="rounded bg-gray-900 px-2 py-0.5 text-xs font-bold text-white">
+          Q{firstNumber}
+          {lastNumber > firstNumber && `–${lastNumber}`}
+        </span>
+        <TypeSelect value={first.type} types={types} onChange={onRetype} />
+        <button
+          type="button"
+          onClick={onRemove}
+          className="ml-auto rounded p-1.5 hover:bg-red-50"
+          aria-label="Remove this group"
+        >
+          <Trash2 className="h-4 w-4 text-red-500" />
+        </button>
+      </div>
+
+      <Field label="Instructions">
+        <InstructionInput
+          value={first.instruction}
+          onChange={instruction => setItem(0, { instruction })}
+        />
+      </Field>
+
+      <div className="divide-y divide-[var(--admin-border)]">
+        {questions.map((question, i) => (
+          <div key={question.key} className="space-y-2 py-4 first:pt-0">
+            <div className="flex items-center gap-2">
+              <span className="min-w-7 shrink-0 text-sm font-bold text-gray-500">
+                {label(i)}
+              </span>
+              <textarea
+                className={cn(
+                  inputClass,
+                  "field-sizing-content min-h-11 min-w-0 flex-1 resize-none font-medium"
+                )}
+                rows={1}
+                value={question.prompt}
+                placeholder="Question"
+                aria-label={`Question ${label(i)}`}
+                onChange={e => setItem(i, { prompt: e.target.value })}
+              />
+              <button
+                type="button"
+                className="rounded p-1.5 hover:bg-red-50 disabled:invisible"
+                disabled={questions.length === 1}
+                aria-label={`Remove question ${label(i)}`}
+                onClick={() => {
+                  const rest = questions.filter((_, j) => j !== i);
+                  // The instructions belong to the group, not the removed question.
+                  rest[0] = { ...rest[0], instruction: first.instruction };
+                  onChange(rest);
+                }}
+              >
+                <Trash2 className="h-4 w-4 text-red-500" />
+              </button>
+            </div>
+
+            {/* Options: tick the correct one(s) beside each. */}
+            <div className="space-y-1.5 pl-9">
+              {question.options.map((option, j) => {
+                const letter = optionLetter(j);
+                return (
+                  <div key={j} className="flex items-center gap-2">
+                    <input
+                      type={picks === 1 ? "radio" : "checkbox"}
+                      name={`correct-${question.key}`}
+                      checked={question.answers.includes(letter)}
+                      onChange={event =>
+                        setItem(i, {
+                          answers:
+                            picks === 1
+                              ? [letter]
+                              : event.target.checked
+                                ? [...question.answers, letter].slice(0, picks)
+                                : question.answers.filter(a => a !== letter),
+                        })
+                      }
+                      aria-label={`Mark option ${letter} of question ${label(i)} correct`}
+                    />
+                    <span className="w-4 text-sm font-bold text-gray-500">
+                      {letter}
+                    </span>
+                    <input
+                      className={cn(inputClass, "!h-9 min-w-0 flex-1")}
+                      value={option}
+                      placeholder={`Option ${letter}`}
+                      onChange={e =>
+                        setItem(i, {
+                          options: question.options.map((o, k) =>
+                            k === j ? e.target.value : o
+                          ),
+                        })
+                      }
+                    />
+                    <button
+                      type="button"
+                      className="rounded p-1.5 hover:bg-red-50 disabled:invisible"
+                      disabled={question.options.length <= 2}
+                      aria-label={`Remove option ${letter} of question ${label(i)}`}
+                      onClick={() =>
+                        setItem(i, {
+                          options: question.options.filter((_, k) => k !== j),
+                          answers: [],
+                        })
+                      }
+                    >
+                      <X className="h-4 w-4 text-red-500" />
+                    </button>
+                  </div>
+                );
+              })}
+              <div className="flex flex-wrap items-center gap-2">
+                {question.options.length < 10 && (
+                  <button
+                    type="button"
+                    className="mr-3 text-xs font-medium text-red-600 hover:underline"
+                    onClick={() =>
+                      setItem(i, { options: [...question.options, ""] })
+                    }
+                  >
+                    + Add option
+                  </button>
+                )}
+                <ExplanationInput
+                  inline
+                  number={numberOf(i)}
+                  value={question.explanation}
+                  onChange={explanation => setItem(i, { explanation })}
+                />
+              </div>
+            </div>
           </div>
         ))}
       </div>
@@ -2821,6 +3055,54 @@ export default function AdminMockTestEditor() {
               index === sIndex ? total : total + sectionTotal(item),
             0
           );
+    const typeInstructions =
+      module === "reading"
+        ? READING_TYPE_INSTRUCTIONS
+        : LISTENING_TYPE_INSTRUCTIONS;
+    // One question number each, so a change never overflows the section.
+    const itemTypes = builderTypes.filter(
+      type => !isCompletionType(type) && choiceSelectionCount(type) <= 1
+    );
+    const retypeSet = (
+      start: number,
+      length: number,
+      type: MockQuestionType
+    ) => {
+      const set = section.questions.slice(start, start + length);
+      if (
+        set.some(question => question.answers.some(answer => answer.trim())) &&
+        !confirm(
+          "Change the question type? The correct answers will be cleared."
+        )
+      )
+        return;
+      // Heading boxes in the passage belong to Matching Headings only.
+      const boxes = set.flatMap((question, offset) => {
+        boxedHeadings.current.delete(question.key);
+        return question.type === "matching_headings"
+          ? [questionStartNumber(sections, sIndex, start + offset)]
+          : [];
+      });
+      updateQuestions(section.key, [
+        ...section.questions.slice(0, start),
+        ...retypeQuestions(set, type, typeInstructions),
+        ...section.questions.slice(start + length),
+      ]);
+      if (boxes.length)
+        updateSection(section.key, {
+          content: boxes.reduce(
+            (content, number) =>
+              content.replace(
+                new RegExp(
+                  `(<p>)?(<span data-answer-box(="")?>)?\\[\\[${number}\\]\\](</span>)?(</p>)?`,
+                  "g"
+                ),
+                ""
+              ),
+            section.content
+          ),
+        });
+    };
     const questionEditors = section.questions.map((question, questionIndex) => {
       const partTotal = section.questions.reduce(
         (total, item) => total + Math.max(1, choiceSelectionCount(item.type)),
@@ -2848,6 +3130,8 @@ export default function AdminMockTestEditor() {
             onRemove={() =>
               confirm("Remove this question group?") && replaceGroup([])
             }
+            types={itemTypes}
+            onRetype={type => retypeSet(questionIndex, length, type)}
             media={
               <MediaInput
                 label={
@@ -2867,8 +3151,8 @@ export default function AdminMockTestEditor() {
           />
         );
       }
-      if (FIXED_CHOICES[question.type]) {
-        const length = statementGroups(section.questions).get(questionIndex);
+      if (FIXED_CHOICES[question.type] || choiceSelectionCount(question.type)) {
+        const length = setGroups(section.questions).get(questionIndex);
         if (!length) return null;
         const replaceGroup = (next: QuestionDraft[]) =>
           updateQuestions(section.key, [
@@ -2876,6 +3160,41 @@ export default function AdminMockTestEditor() {
             ...next,
             ...section.questions.slice(questionIndex + length),
           ]);
+        const picks = choiceSelectionCount(question.type);
+        if (picks) {
+          const set = section.questions.slice(
+            questionIndex,
+            questionIndex + length
+          );
+          // Types this set could become without running out of question numbers.
+          const free =
+            maxQuestions -
+            section.questions.reduce(
+              (total, item) =>
+                total + Math.max(1, choiceSelectionCount(item.type)),
+              0
+            );
+          return (
+            <ChoiceGroupEditor
+              key={question.key}
+              firstNumber={questionStartNumber(sections, sIndex, questionIndex)}
+              questions={set}
+              types={builderTypes.filter(
+                type =>
+                  !isCompletionType(type) &&
+                  set.length *
+                    (Math.max(1, choiceSelectionCount(type)) - picks) <=
+                    free
+              )}
+              canAddItem={partTotal + picks <= maxQuestions}
+              onChange={replaceGroup}
+              onRemove={() =>
+                confirm("Remove this question group?") && replaceGroup([])
+              }
+              onRetype={type => retypeSet(questionIndex, length, type)}
+            />
+          );
+        }
         return (
           <StatementGroupEditor
             key={question.key}
@@ -2884,7 +3203,8 @@ export default function AdminMockTestEditor() {
               questionIndex,
               questionIndex + length
             )}
-            types={builderTypes.filter(type => !!FIXED_CHOICES[type])}
+            types={itemTypes}
+            onRetype={type => retypeSet(questionIndex, length, type)}
             canAddItem={partTotal < maxQuestions}
             onChange={replaceGroup}
             onRemove={() =>
@@ -3048,10 +3368,34 @@ export default function AdminMockTestEditor() {
     return (
       <ListeningLayoutBuilder
         types={builderTypes}
-        typeInstructions={
-          module === "reading"
-            ? READING_TYPE_INSTRUCTIONS
-            : LISTENING_TYPE_INSTRUCTIONS
+        typeInstructions={typeInstructions}
+        onChangeType={(groups, keys, type) =>
+          setSections(prev => {
+            const index = prev.findIndex(item => item.key === section.key);
+            if (index < 0) return prev;
+            // A type without a word list drops it, with the letters that pointed into it.
+            const retyped = prev.map((item, i) =>
+              i === index
+                ? {
+                    ...item,
+                    questions: item.questions.map(question =>
+                      keys.includes(question.key)
+                        ? {
+                            ...question,
+                            type,
+                            ...(!hasOptionBox(type) &&
+                              question.options.length && {
+                                options: [],
+                                answers: [],
+                              }),
+                          }
+                        : question
+                    ),
+                  }
+                : item
+            );
+            return syncLayoutGroups(retyped, index, groups, type);
+          })
         }
         maxQuestions={maxQuestions}
         sectionWord={module === "reading" ? "passage" : "part"}

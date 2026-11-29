@@ -38,6 +38,12 @@ type Props = {
   onChange: (groups: LayoutGroup[]) => void;
   questions: BuilderQuestion[];
   existingQuestionCount: number;
+  /** Changes a completion group (and its questions, by key) to another completion type. */
+  onChangeType: (
+    groups: LayoutGroup[],
+    keys: string[],
+    type: MockQuestionType
+  ) => void;
   /** Adds choice, matching or labeling questions. */
   onCreateQuestions: (
     type: MockQuestionType,
@@ -65,6 +71,7 @@ const LABELING_TYPES: MockQuestionType[] = [
 export default function ListeningLayoutBuilder({
   value,
   onChange,
+  onChangeType,
   questions,
   existingQuestionCount,
   onCreateQuestions,
@@ -111,6 +118,31 @@ export default function ListeningLayoutBuilder({
       )
     );
 
+  const changeType = (index: number, type: MockQuestionType) => {
+    const group = groups[index];
+    const old =
+      (group.type as MockQuestionType | null) ?? group.members.at(-1)?.type;
+    // Swap the standard wording; instructions the admin wrote themselves stay.
+    const standard =
+      !group.instruction.trim() ||
+      (!!old && group.instruction === typeInstructions[old]);
+    onChangeType(
+      plainGroups().map((item, i) =>
+        i === index
+          ? {
+              ...item,
+              type,
+              instruction: standard
+                ? (typeInstructions[type] ?? item.instruction)
+                : item.instruction,
+            }
+          : item
+      ),
+      group.members.map(member => member.key),
+      type
+    );
+  };
+
   const closePicker = () => {
     setSelectedType("");
     setTypePickerOpen(false);
@@ -145,9 +177,21 @@ export default function ListeningLayoutBuilder({
                   : "New group"}
               </span>
               {type && (
-                <span className="text-sm text-[var(--admin-heading)]">
-                  {QUESTION_TYPE_LABELS[type]}
-                </span>
+                <AdminSelect
+                  value={type}
+                  onChange={event =>
+                    changeType(index, event.target.value as MockQuestionType)
+                  }
+                  aria-label="Question type"
+                  size="sm"
+                  className="w-auto min-w-[190px]"
+                >
+                  {types.filter(isCompletionType).map(option => (
+                    <option key={option} value={option}>
+                      {QUESTION_TYPE_LABELS[option]}
+                    </option>
+                  ))}
+                </AdminSelect>
               )}
               <button
                 type="button"
