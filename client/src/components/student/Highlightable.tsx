@@ -1,6 +1,6 @@
 /**
- * Text highlighting for the test screens, like the computer-delivered IELTS: select text and choose
- * Highlight; click highlighted text to remove it. It paints with the CSS Custom Highlight API, so
+ * Highlighting and notes for the test screens, like the computer-delivered IELTS: select text and
+ * choose Highlight or Note; click marked text to read, change or remove it. It paints with the CSS Custom Highlight API, so
  * the page's own elements (answer boxes, drag targets) are never rewritten.
  */
 import {
@@ -13,27 +13,30 @@ import {
 } from "react";
 
 /** Character offsets in the area's text, plus the text itself to find it again if offsets move. */
-type Mark = { start: number; end: number; text: string };
+type Mark = { start: number; end: number; text: string; note?: string };
 type Menu = {
   x: number;
   y: number;
   add?: Mark;
   remove?: Mark;
 };
+/** The open note box, for the mark starting at `start`. */
+type Editor = { x: number; y: number; start: number };
 
-/** Styled by ::highlight(exam-highlight) in index.css. */
+/** Styled by ::highlight(…) in index.css. */
 const NAME = "exam-highlight";
+const NOTE_NAME = "exam-note";
 // Highlights made in a part are kept while the student moves between parts.
 const memory = new Map<string, Mark[]>();
 
 const supported = () =>
   typeof Highlight !== "undefined" && typeof CSS.highlights !== "undefined";
 
-function registry() {
-  let highlight = CSS.highlights.get(NAME);
+function registry(name: string) {
+  let highlight = CSS.highlights.get(name);
   if (!highlight) {
     highlight = new Highlight();
-    CSS.highlights.set(NAME, highlight);
+    CSS.highlights.set(name, highlight);
   }
   return highlight;
 }
@@ -102,17 +105,27 @@ function toRange(root: Node, mark: Mark): Range | null {
   return null;
 }
 
-/** Adds a mark, merging any it overlaps. */
+/** Adds a mark, merging any it overlaps (their notes are kept together). */
 function merge(root: Node, marks: Mark[], added: Mark): Mark[] {
   let { start, end } = added;
+  const notes: string[] = [];
   const rest = marks.filter(mark => {
     if (mark.end < start || mark.start > end) return true;
     start = Math.min(start, mark.start);
     end = Math.max(end, mark.end);
+    if (mark.note) notes.push(mark.note);
     return false;
   });
   const text = (root.textContent ?? "").slice(start, end);
-  return [...rest, { start, end, text }];
+  const note = notes.join("\n") || undefined;
+  return [...rest, { start, end, text, note }];
+}
+
+function unpaint(painted: { range: Range }[]) {
+  painted.forEach(({ range }) => {
+    registry(NAME).delete(range);
+    registry(NOTE_NAME).delete(range);
+  });
 }
 
 export default function Highlightable({
@@ -126,18 +139,18 @@ export default function Highlightable({
   const root = useRef<HTMLDivElement>(null);
   const [marks, setMarks] = useState<Mark[]>(() => load(storageKey));
   const [menu, setMenu] = useState<Menu | null>(null);
+  const [editor, setEditor] = useState<Editor | null>(null);
   const marksRef = useRef(marks);
   marksRef.current = marks;
   const painted = useRef<{ mark: Mark; range: Range }[]>([]);
 
   const paint = useCallback(() => {
     if (!root.current || !supported()) return;
-    const highlight = registry();
-    painted.current.forEach(({ range }) => highlight.delete(range));
+    unpaint(painted.current);
     painted.current = marksRef.current.flatMap(mark => {
       const range = toRange(root.current!, mark);
       if (!range) return [];
-      highlight.add(range);
+      registry(mark.note !== undefined ? NOTE_NAME : NAME).add(range);
       return [{ mark, range }];
     });
   }, []);
@@ -157,7 +170,7 @@ export default function Highlightable({
     });
     return () => {
       observer.disconnect();
-      painted.current.forEach(({ range }) => registry().delete(range));
+      unpaint(painted.current);
       painted.current = [];
     };
   }, [paint]);
@@ -212,18 +225,45 @@ export default function Highlightable({
   const openForMark = (event: MouseEvent) => {
     if (!window.getSelection()?.isCollapsed) return false;
     const mark = markAt(event.clientX, event.clientY);
+    if (mark?.note !== undefined) {
+      setMenu(null);
+      setEditor({ x: event.clientX, y: event.clientY, start: mark.start });
+      return true;
+    }
+    setEditor(null);
     setMenu(
       mark ? { x: event.clientX, y: event.clientY - 8, remove: mark } : null
     );
     return !!mark;
   };
 
-  const save = (next: Mark[]) => {
+  const update = (next: Mark[]) => {
     setMarks(next);
     store(storageKey, next);
+  };
+
+  const save = (next: Mark[]) => {
+    update(next);
     setMenu(null);
+    setEditor(null);
     window.getSelection()?.removeAllRanges();
   };
+
+  /** Opens the note box on a selection (marking it first) or on an existing highlight. */
+  const openNote = ({ x, y, add, remove }: Menu) => {
+    const next = add ? merge(root.current!, marks, add) : marks;
+    const target = add
+      ? next[next.length - 1]
+      : next.find(mark => mark === remove);
+    if (!target) return;
+    save(
+      next.map(mark =>
+        mark === target ? { ...mark, note: mark.note ?? "" } : mark
+      )
+    );
+    setEditor({ x, y: y + 24, start: target.start });
+  };
+  const noted = editor && marks.find(mark => mark.start === editor.start);
 
   return (
     <>
@@ -255,6 +295,13 @@ export default function Highlightable({
               Highlight
             </button>
           )}
+          <button
+            type="button"
+            className="rounded-[3px] px-3 py-1.5 hover:bg-white/15"
+            onClick={() => openNote(menu)}
+          >
+            Note
+          </button>
           {menu.remove && (
             <button
               type="button"
@@ -273,6 +320,61 @@ export default function Highlightable({
               Clear all
             </button>
           )}
+        </div>
+      )}
+      {editor && noted && (
+        <div
+          role="dialog"
+          aria-label="Note"
+          className="fixed z-50 w-72 rounded-[4px] border border-ink/30 bg-white p-3 text-sm text-ink shadow-lg"
+          // Kept inside the window, near the marked text.
+          style={{
+            left: `clamp(8px, ${editor.x - 144}px, calc(100vw - 296px))`,
+            top: `clamp(8px, ${editor.y}px, calc(100dvh - 220px))`,
+          }}
+        >
+          <p className="mb-2 line-clamp-2 text-ink/60">“{noted.text}”</p>
+          <textarea
+            autoFocus
+            rows={4}
+            value={noted.note ?? ""}
+            // Saved as it is typed, so changing part never loses it.
+            onChange={event =>
+              update(
+                marks.map(mark =>
+                  mark === noted ? { ...mark, note: event.target.value } : mark
+                )
+              )
+            }
+            placeholder="Type your note"
+            aria-label="Note text"
+            className="w-full resize-none rounded-[4px] border border-ink/30 p-2 outline-none focus:border-ink"
+          />
+          <div className="mt-2 flex justify-between">
+            <button
+              type="button"
+              className="py-1.5 text-brand-red"
+              onClick={() => save(marks.filter(mark => mark !== noted))}
+            >
+              Delete
+            </button>
+            <button
+              type="button"
+              className="rounded-[4px] bg-ink px-4 py-1.5 text-white"
+              onClick={() =>
+                // Closing an empty note leaves a plain highlight.
+                save(
+                  marks.map(mark =>
+                    mark === noted && !mark.note?.trim()
+                      ? { ...mark, note: undefined }
+                      : mark
+                  )
+                )
+              }
+            >
+              Close
+            </button>
+          </div>
         </div>
       )}
     </>

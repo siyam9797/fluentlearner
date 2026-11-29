@@ -1207,3 +1207,9 @@
   background-color: #ffe45c;
   color: #1e272e;
 }
+/* Marked text that has a note. */
+::highlight(exam-note) {
+  background-color: #ffc98a;
+  color: #1e272e;
+  text-decoration: underline;
+}
