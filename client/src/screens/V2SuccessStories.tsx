@@ -1,7 +1,6 @@
 /** v2 Success Stories page — /success-stories */
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ArrowRight, X } from "lucide-react";
-import SEOHead, { PAGE_SEO } from "@/components/SEOHead";
 import { useV2Content } from "@/components/home-v2/useV2Content";
 import { cn } from "@/lib/utils";
 import HvLayout, { HvPageHeader } from "@/components/home-v2/HvLayout";
@@ -138,11 +137,6 @@ export default function V2SuccessStories() {
 
   return (
     <HvLayout>
-      <SEOHead
-        {...PAGE_SEO.successStories}
-        title={t("v2_stories_seo_title")}
-        description={t("v2_stories_seo_description")}
-      />
       <HvPageHeader
         crumbs={[{ label: "Success Stories" }]}
         title={t("v2_stories_header_title")}

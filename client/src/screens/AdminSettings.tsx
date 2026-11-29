@@ -640,6 +640,7 @@ type Branding = {
   favicon: string;
   page_title: string;
   site_tagline: string;
+  share_image: string;
 };
 type PaletteKey =
   | "primary"
@@ -666,6 +667,7 @@ const emptyBranding: Branding = {
   favicon: "/favicon.jpg",
   page_title: "FluentLearner - IELTS Coaching Platform",
   site_tagline: "Learn English with confidence.",
+  share_image: "/og-default.jpg",
 };
 const settingMeta: Record<keyof Branding, { label: string; type: string }> = {
   logo_light: { label: "Logo (light)", type: "image" },
@@ -673,6 +675,7 @@ const settingMeta: Record<keyof Branding, { label: string; type: string }> = {
   favicon: { label: "Favicon", type: "image" },
   page_title: { label: "Page title", type: "text" },
   site_tagline: { label: "Tagline", type: "text" },
+  share_image: { label: "Social share image", type: "image" },
 };
 const paletteRows: {
   key: PaletteKey;
@@ -1069,6 +1072,23 @@ export default function AdminSiteSettings() {
                     />
                   </label>
                 </div>
+              </section>
+              <section>
+                <h2 className="font-display text-xl font-bold text-[#30363d]">
+                  Social sharing
+                </h2>
+                <p className="mb-7 mt-1 text-xs text-[#747d87]">
+                  Thumbnail shown when a link to the site is shared on Facebook,
+                  WhatsApp, LinkedIn and others. Course links use the
+                  course&apos;s own featured image. Other shapes are cropped to
+                  fit, and apps may keep showing an old thumbnail for a while.
+                </p>
+                <UploadField
+                  label="Social share image"
+                  value={branding.share_image}
+                  recommendation="1200 × 630px"
+                  onChange={value => setValue("share_image", value)}
+                />
                 <div className="mt-0 flex flex-wrap gap-3 pt-8">
                   <button
                     onClick={saveBranding}

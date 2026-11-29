@@ -70,6 +70,25 @@ describe("course share image", () => {
     ).toBeNull();
   });
 
+  it("uses the share image from settings when there is no featured image", async () => {
+    await sharp({
+      create: { width: 800, height: 800, channels: 3, background: "#ff0000" },
+    })
+      .png()
+      .toFile(path.join(uploadDir, "images", "share.png"));
+    const siteImage = "/uploads/images/share.png";
+
+    for (const target of [null, course(null, 3)]) {
+      const image = await courseShareImage(target, SITE, siteImage);
+      const { channels } = await sharp(image).stats();
+      expect(channels[0].mean).toBeGreaterThan(240);
+      expect(channels[1].mean).toBeLessThan(15);
+    }
+    expect(courseShareImagePath(course(null), siteImage)).not.toBe(
+      courseShareImagePath(course(null), "/uploads/images/other.png")
+    );
+  });
+
   it("falls back to the default share image when the course has none", async () => {
     const image = await courseShareImage(course(null, 2), SITE);
     const meta = await sharp(image).metadata();

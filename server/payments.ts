@@ -80,7 +80,7 @@ function readAccountTag(notes: string | null) {
 }
 
 /** "৳8,500" → "8500". Returns null when the course has no usable price. */
-function coursePriceAmount(price: string | null | undefined): string | null {
+export function coursePriceAmount(price: string | null | undefined): string | null {
   const digits = (price ?? "").replace(/,/g, "").match(/\d+(\.\d{1,2})?/);
   if (!digits) return null;
   const amount = Number(digits[0]);

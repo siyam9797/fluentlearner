@@ -17,22 +17,15 @@ import {
   courseShareImagePath,
   findActiveCourse,
   SHARE_IMAGE,
+  siteShareImageUrl,
 } from "@server/courseShare";
 import { siteUrl } from "../siteUrl";
-
-/** Plain one-line text for a preview description (no tags, collapsed spaces, ~200 chars). */
-function previewText(value: string | null | undefined) {
-  const text = (value ?? "")
-    .replace(/<[^>]*>/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  return text.length > 200 ? `${text.slice(0, 197).trimEnd()}…` : text;
-}
+import { pageMetadata, previewText, structuredData } from "../seo";
 
 /**
- * Course pages get their share tags here, on the server, because link-preview crawlers
- * (WhatsApp, Facebook, LinkedIn…) read only the first HTML response. The image is the
- * course's featured image resized for previews (/og/course/…).
+ * Titles and share tags are set here, on the server, because search engines and link-preview
+ * crawlers read the first HTML response. Course previews use the course's featured image resized
+ * for sharing (/og/course/…). Anything that isn't a public page is kept out of search results.
  */
 export async function generateMetadata({
   params,
@@ -40,20 +33,28 @@ export async function generateMetadata({
   params: Promise<{ path?: string[] }>;
 }): Promise<Metadata> {
   const path = (await params).path ?? [];
-  if (path[0] !== "courses" || path.length !== 2) return {};
-  const course = await findActiveCourse(decodeURIComponent(path[1])).catch(
-    () => null
-  );
-  if (!course) return {};
+  const hidden: Metadata = { robots: { index: false, follow: false } };
+  if (path[0] !== "courses" || path.length !== 2) {
+    const settings = await getPublicSiteSettings().catch(() => null);
+    return pageMetadata(`/${path.join("/")}`, settings) ?? hidden;
+  }
+  let course;
+  try {
+    course = await findActiveCourse(decodeURIComponent(path[1]));
+  } catch {
+    // The database is unreachable: don't tell search engines to drop the course.
+    return {};
+  }
+  if (!course) return hidden;
   const base = siteUrl();
-  const title = `${course.name} | FluentLearner`;
+  const title = `${course.name} Course in Bangladesh | FluentLearner`;
   const description =
     previewText(course.shortDescription) ||
     previewText(course.description) ||
     `${course.name} — FluentLearner IELTS coaching`;
   const url = `${base}/courses/${course.slug || course.id}`;
   const image = {
-    url: `${base}${courseShareImagePath(course)}`,
+    url: `${base}${courseShareImagePath(course, await siteShareImageUrl())}`,
     width: SHARE_IMAGE.width,
     height: SHARE_IMAGE.height,
     type: "image/jpeg",
@@ -149,14 +150,27 @@ export default async function Page({
       quote: story.testimonial,
     })) ?? null;
 
+  const jsonLd =
+    publicPage && (!courseKey || courseDetail)
+      ? structuredData(`/${path.join("/")}`, settings, courseDetail)
+      : null;
+
   return (
-    <ClientApp
-      courses={courses}
-      courseDetail={courseDetail}
-      featuredStories={featuredStories}
-      allStories={allStories}
-      settings={settings}
-      metaConfig={metaConfig}
-    />
+    <>
+      {jsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: jsonLd }}
+        />
+      )}
+      <ClientApp
+        courses={courses}
+        courseDetail={courseDetail}
+        featuredStories={featuredStories}
+        allStories={allStories}
+        settings={settings}
+        metaConfig={metaConfig}
+      />
+    </>
   );
 }

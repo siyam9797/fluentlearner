@@ -767,8 +767,8 @@ export const V2_SECTIONS: V2Section[] = [
     "home",
     "Home",
     "/",
-    "FluentLearner - IELTS Coaching Platform (1-to-1 Mentorship)",
-    "Expert-led IELTS preparation with one-to-one mentorship. Join 10,000+ successful scorers across Bangladesh. Verified results & real proof."
+    "Best IELTS Coaching in Bangladesh | FluentLearner",
+    "Online IELTS tuition in Bangladesh with one-to-one mentoring, live classes, mock tests and Writing and Speaking feedback. Book a free consultation."
   ),
 
   // ─────────────────────────── About ───────────────────────────
@@ -860,8 +860,8 @@ export const V2_SECTIONS: V2Section[] = [
     "about",
     "About",
     "/about",
-    "About FluentLearner - Founder & 1-to-1 Mentorship Model",
-    "Learn about our unique 1-to-1 mentorship approach that has helped 10,000+ students achieve their target IELTS band scores."
+    "About FluentLearner | IELTS Mentorship in Bangladesh",
+    "Meet the mentor behind FluentLearner and see how our one-to-one IELTS coaching helps students across Bangladesh reach their target band score."
   ),
 
   // ─────────────────────────── Courses ───────────────────────────
@@ -917,8 +917,8 @@ export const V2_SECTIONS: V2Section[] = [
     "courses",
     "Courses",
     "/courses",
-    "Our Courses - FluentLearner | IELTS VIP, Speaking & Grammar",
-    "Choose from IELTS VIP Course (1-to-1), Basic Grammar & Spoken English, and IELTS Speaking Premium."
+    "IELTS Courses and Fees in Bangladesh | FluentLearner",
+    "Compare our IELTS courses and fees: IELTS VIP, Basic to IELTS and IELTS Speaking Premium. Live online classes from anywhere in Bangladesh."
   ),
 
   // ─────────────────────────── Course detail ───────────────────────────
@@ -1011,8 +1011,8 @@ export const V2_SECTIONS: V2Section[] = [
     "stories",
     "Success Stories",
     "/success-stories",
-    "Success Stories - Verified IELTS Results | FluentLearner",
-    "Real student results with verified IELTS band scores. From Band 7.0 to 8.5 — see how FluentLearner students achieved their dreams."
+    "IELTS Results of Bangladeshi Students | FluentLearner",
+    "Real IELTS band scores from FluentLearner students in Bangladesh. See their results and how they prepared."
   ),
 
   // ─────────────────────────── How It Works ───────────────────────────
@@ -1176,7 +1176,7 @@ export const V2_SECTIONS: V2Section[] = [
     "process",
     "How It Works",
     "/how-it-works",
-    "How It Works | FluentLearner",
+    "How Our Online IELTS Coaching Works | FluentLearner",
     "From a free consultation to exam day — see how FluentLearner's one-to-one IELTS mentoring works, step by step."
   ),
 
@@ -1348,7 +1348,7 @@ export const V2_SECTIONS: V2Section[] = [
     "enroll",
     "Enroll",
     "/enroll",
-    "Enroll | FluentLearner",
+    "Enroll in an IELTS Course Online | FluentLearner",
     "Enroll in a FluentLearner IELTS or spoken English course in three quick steps."
   ),
 
@@ -1356,8 +1356,8 @@ export const V2_SECTIONS: V2Section[] = [
     "contact",
     "Contact",
     "/contact",
-    "Contact & Enroll - WhatsApp | FluentLearner",
-    "Contact FluentLearner via WhatsApp or email. Enroll now for the next IELTS batch."
+    "Contact FluentLearner | IELTS Coaching in Chittagong",
+    "Contact FluentLearner in Chittagong, Bangladesh by WhatsApp, phone or email about IELTS courses, batches and fees."
   ),
 ];
 

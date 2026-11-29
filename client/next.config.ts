@@ -50,6 +50,13 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      // One address for search engines: www goes to the bare domain.
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "www.fluentlearner.com" }],
+        destination: "https://fluentlearner.com/:path*",
+        permanent: true,
+      },
       // v2 ran at /home-2 and /v2/* before it became the main site; keep those links working.
       { source: "/home-2", destination: "/", permanent: true },
       { source: "/v2", destination: "/", permanent: true },

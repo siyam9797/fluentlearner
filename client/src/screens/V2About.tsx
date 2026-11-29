@@ -1,6 +1,5 @@
 /** v2 About page — /about */
 import { Compass, Target } from "lucide-react";
-import SEOHead, { PAGE_SEO } from "@/components/SEOHead";
 import HvLayout, { HvPageHeader } from "@/components/home-v2/HvLayout";
 import HvNumbers from "@/components/home-v2/HvNumbers";
 import HvBenefits from "@/components/home-v2/HvBenefits";
@@ -18,12 +17,6 @@ export default function V2About() {
 
   return (
     <HvLayout>
-      <SEOHead
-        {...PAGE_SEO.about}
-        path="/"
-        title={t("v2_about_seo_title")}
-        description={t("v2_about_seo_description")}
-      />
       <HvPageHeader
         crumbs={[{ label: "About" }]}
         title={t("v2_about_header_title")}

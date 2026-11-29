@@ -1,7 +1,6 @@
 /** v2 Contact page — /contact */
 import { useState, type FormEvent } from "react";
 import { ArrowUpRight, Mail, MapPin, Phone } from "lucide-react";
-import SEOHead, { PAGE_SEO } from "@/components/SEOHead";
 import WhatsAppIcon from "@/components/WhatsAppIcon";
 import { useV2Content } from "@/components/home-v2/useV2Content";
 import HvLayout, { HvPageHeader } from "@/components/home-v2/HvLayout";
@@ -77,12 +76,6 @@ export default function V2Contact() {
 
   return (
     <HvLayout>
-      <SEOHead
-        {...PAGE_SEO.contact}
-        path="/"
-        title={t("v2_contact_seo_title")}
-        description={t("v2_contact_seo_description")}
-      />
       <HvPageHeader
         crumbs={[{ label: "Contact" }]}
         title={t("v2_contact_header_title")}

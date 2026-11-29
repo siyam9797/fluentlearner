@@ -15,7 +15,6 @@ import {
   ShieldCheck,
   Users,
 } from "lucide-react";
-import SEOHead from "@/components/SEOHead";
 import WhatsAppIcon from "@/components/WhatsAppIcon";
 import { trpc } from "@/lib/trpc";
 import { useSearch } from "@/lib/router";
@@ -282,11 +281,6 @@ export default function V2Enroll() {
   if (paymentResult === "success") {
     return (
       <HvLayout>
-        <SEOHead
-          title={t("v2_enroll_seo_title")}
-          description={t("v2_enroll_seo_description")}
-          path="/enroll"
-        />
         {header}
         <section className="pb-20 pt-12 lg:pb-32 lg:pt-16">
           <div className="mx-auto max-w-[1262px] px-5 sm:px-8">
@@ -452,11 +446,6 @@ export default function V2Enroll() {
 
   return (
     <HvLayout>
-      <SEOHead
-        title={t("v2_enroll_seo_title")}
-        description={t("v2_enroll_seo_description")}
-        path="/enroll"
-      />
       {header}
 
       <section className="pb-20 pt-12 lg:pb-32 lg:pt-16">

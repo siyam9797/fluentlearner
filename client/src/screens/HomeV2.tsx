@@ -3,7 +3,6 @@
  * Layout modelled on the Drivora template (cream canvas, Inter Tight)
  * with FluentLearner content and brand red.
  */
-import SEOHead, { PAGE_SEO } from "@/components/SEOHead";
 import HvLayout from "@/components/home-v2/HvLayout";
 import HvHero from "@/components/home-v2/HvHero";
 import HvTicker from "@/components/home-v2/HvTicker";
@@ -19,14 +18,9 @@ import HvCTA from "@/components/home-v2/HvCTA";
 import { useV2Content } from "@/components/home-v2/useV2Content";
 
 export default function HomeV2() {
-  const { t, on } = useV2Content();
+  const { on } = useV2Content();
   return (
     <HvLayout>
-      <SEOHead
-        {...PAGE_SEO.home}
-        title={t("v2_home_seo_title")}
-        description={t("v2_home_seo_description")}
-      />
       <HvHero />
       {on("v2_home_ticker_show") && <HvTicker />}
       {on("v2_home_numbers_show") && <HvNumbers />}

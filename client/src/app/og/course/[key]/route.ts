@@ -1,5 +1,9 @@
 /** GET /og/course/<slug or id>: the course's 1200 × 630 link-preview image (see server/courseShare.ts). */
-import { courseShareImage, findActiveCourse } from "@server/courseShare";
+import {
+  courseShareImage,
+  findActiveCourse,
+  siteShareImageUrl,
+} from "@server/courseShare";
 import { siteUrl } from "../../../siteUrl";
 
 export const runtime = "nodejs";
@@ -13,7 +17,11 @@ export async function GET(
   const course = await findActiveCourse(decodeURIComponent(key)).catch(
     () => null
   );
-  const image = await courseShareImage(course, siteUrl());
+  const image = await courseShareImage(
+    course,
+    siteUrl(),
+    await siteShareImageUrl()
+  );
   return new Response(new Uint8Array(image), {
     headers: {
       "Content-Type": "image/jpeg",

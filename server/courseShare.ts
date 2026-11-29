@@ -1,10 +1,11 @@
 /**
- * Link previews for course pages (WhatsApp, Facebook, Messenger, LinkedIn, X…).
+ * Link previews for the site and its course pages (WhatsApp, Facebook, Messenger, LinkedIn, X…).
  *
  * Preview crawlers read the page's HTML once and fetch og:image themselves. Course featured images
  * are uploaded at full size (often 2000px+, several hundred KB), which WhatsApp in particular skips
  * (it drops images above roughly 300 KB). So every course gets a dedicated 1200 × 630 JPEG made from
- * its featured image, served at /og/course/<slug or id>.
+ * its featured image, served at /og/course/<slug or id>. Other pages (and courses without a featured
+ * image) use the share image chosen in Admin → Settings → Branding, served at /og/site.
  *
  * Only images stored on this site (uploads or public/) are read; other URLs fall back to the default
  * share image, so the server never fetches arbitrary addresses.
@@ -12,8 +13,9 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
+import { SHARE_IMAGE_SETTING, shareImageVersion } from "../shared/shareImage";
 import { ENV } from "./_core/env";
-import { getActiveCourses } from "./db";
+import { getActiveCourses, getSiteSettingByKey } from "./db";
 import type { Course } from "./database/schema";
 
 export const SHARE_IMAGE = { width: 1200, height: 630 } as const;
@@ -32,11 +34,24 @@ export async function findActiveCourse(key: string) {
   );
 }
 
+/** The share image saved in Admin → Settings → Branding, if any. */
+export async function siteShareImageUrl() {
+  const setting = await getSiteSettingByKey(SHARE_IMAGE_SETTING).catch(
+    () => undefined
+  );
+  return setting?.settingValue?.trim() || null;
+}
+
 /** Path of the course's share image, versioned so a new featured image busts preview caches. */
 export function courseShareImagePath(
-  course: Pick<Course, "id" | "slug" | "updatedAt">
+  course: Pick<Course, "id" | "slug" | "updatedAt" | "imageUrl">,
+  siteImageUrl: string | null = null
 ) {
-  const version = new Date(course.updatedAt).getTime() || 0;
+  const updated = new Date(course.updatedAt).getTime() || 0;
+  // A course without its own image shows the site's, so a new site image must change the URL too.
+  const version = course.imageUrl?.trim()
+    ? updated
+    : `${updated}-${shareImageVersion(siteImageUrl)}`;
   return `/og/course/${encodeURIComponent(course.slug || String(course.id))}?v=${version}`;
 }
 
@@ -103,26 +118,45 @@ async function render(source: Buffer) {
 // Re-encoding is cheap but not free; crawlers fetch the same image repeatedly.
 const cache = new Map<string, Buffer>();
 
-/** The 1200 × 630 share JPEG for a course, falling back to the site's default share image. */
-export async function courseShareImage(
-  course: Course | null,
+/** The first of these stored images that can be read and resized, else the built-in default. */
+async function firstShareImage(
+  imageUrls: (string | null | undefined)[],
   siteOrigin: string
 ) {
-  const key = course
-    ? `${course.id}:${new Date(course.updatedAt).getTime()}:${course.imageUrl ?? ""}`
-    : "default";
+  for (const imageUrl of imageUrls) {
+    const file = await localImageFile(imageUrl, siteOrigin);
+    if (!file) continue;
+    try {
+      return await render(await fs.readFile(file));
+    } catch {
+      // Not a readable image; try the next one.
+    }
+  }
+  return render(await fs.readFile(DEFAULT_IMAGE));
+}
+
+/**
+ * The 1200 × 630 share JPEG for a course, or for the site when there is no course. Order:
+ * course featured image, share image from settings, built-in default.
+ */
+export async function courseShareImage(
+  course: Course | null,
+  siteOrigin: string,
+  siteImageUrl: string | null = null
+) {
+  const key = JSON.stringify([
+    course?.id,
+    course && new Date(course.updatedAt).getTime(),
+    course?.imageUrl,
+    siteImageUrl,
+  ]);
   const hit = cache.get(key);
   if (hit) return hit;
 
-  const file =
-    (course && (await localImageFile(course.imageUrl, siteOrigin))) ||
-    DEFAULT_IMAGE;
-  let image: Buffer;
-  try {
-    image = await render(await fs.readFile(file));
-  } catch {
-    image = await render(await fs.readFile(DEFAULT_IMAGE));
-  }
+  const image = await firstShareImage(
+    [course?.imageUrl, siteImageUrl],
+    siteOrigin
+  );
   if (cache.size > 200) cache.clear();
   cache.set(key, image);
   return image;

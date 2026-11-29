@@ -43,7 +43,7 @@ export function CourseItem({
                 "(min-width: 1024px) 250px, (min-width: 640px) 190px, 100vw",
                 828
               )}
-              alt=""
+              alt={`${course.title} course`}
               loading={priority ? undefined : "lazy"}
               fetchPriority={priority ? "high" : undefined}
               onError={() => setImageFailed(true)}

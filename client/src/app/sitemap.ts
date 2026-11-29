@@ -21,6 +21,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...PAGES.map(path => ({ url: `${base}${path === "/" ? "" : path}` })),
     ...courses.map(course => ({
       url: `${base}/courses/${course.slug || course.id}`,
+      lastModified: course.updatedAt,
     })),
   ];
 }

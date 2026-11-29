@@ -1,5 +1,4 @@
 /** v2 How It Works page — /how-it-works */
-import SEOHead, { PAGE_SEO } from "@/components/SEOHead";
 import { useV2Content } from "@/components/home-v2/useV2Content";
 import { cn } from "@/lib/utils";
 import HvLayout, { HvPageHeader } from "@/components/home-v2/HvLayout";
@@ -19,11 +18,6 @@ export default function V2HowItWorks() {
 
   return (
     <HvLayout>
-      <SEOHead
-        title={t("v2_process_seo_title")}
-        description={t("v2_process_seo_description")}
-        path={PAGE_SEO.home.path}
-      />
       <HvPageHeader
         crumbs={[{ label: "How It Works" }]}
         title={t("v2_process_header_title")}
