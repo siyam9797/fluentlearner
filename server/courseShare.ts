@@ -10,6 +10,7 @@
  * Only images stored on this site (uploads or public/) are read; other URLs fall back to the default
  * share image, so the server never fetches arbitrary addresses.
  */
+import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
@@ -21,7 +22,10 @@ import type { Course } from "./database/schema";
 export const SHARE_IMAGE = { width: 1200, height: 630 } as const;
 /** Stay under WhatsApp's preview size limit with room to spare. */
 const MAX_BYTES = 280 * 1024;
-const PUBLIC_DIR = path.resolve("client/public");
+// The standalone production server runs from its own folder, with public/ right beside it.
+const PUBLIC_DIR = path.resolve(
+  existsSync("client/public") ? "client/public" : "public"
+);
 const DEFAULT_IMAGE = path.join(PUBLIC_DIR, "og-default.jpg");
 
 /** An active course by slug, or by numeric ID, as the course page looks it up. */
@@ -87,7 +91,9 @@ export async function localImageFile(
   }
   if (url.origin !== new URL(siteOrigin).origin) return null;
   const pathname = decodeURIComponent(url.pathname);
-  const uploadPrefix = `${ENV.publicUploadUrl.replace(/\/+$/, "")}/`;
+  // PUBLIC_UPLOAD_URL may be a path ("/uploads") or a full URL; match on the path.
+  const uploadPath = new URL(ENV.publicUploadUrl, siteOrigin).pathname;
+  const uploadPrefix = `${uploadPath.replace(/\/+$/, "")}/`;
   if (pathname.startsWith(uploadPrefix))
     return fileInside(
       path.resolve(ENV.uploadDir),

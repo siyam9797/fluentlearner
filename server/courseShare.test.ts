@@ -60,6 +60,18 @@ describe("course share image", () => {
     ).toMatch(/images[\\/]big\.jpg$/);
   });
 
+  it("finds uploads when PUBLIC_UPLOAD_URL is a full URL", async () => {
+    const { ENV } = await import("./_core/env");
+    ENV.publicUploadUrl = `${SITE}/uploads`;
+    try {
+      expect(
+        await localImageFile(`${SITE}/uploads/images/big.jpg`, SITE)
+      ).toMatch(/images[\\/]big\.jpg$/);
+    } finally {
+      ENV.publicUploadUrl = "/uploads";
+    }
+  });
+
   it("never reads files outside the upload folder or other sites' URLs", async () => {
     expect(await localImageFile("/uploads/../../etc/passwd", SITE)).toBeNull();
     expect(
