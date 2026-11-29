@@ -461,7 +461,14 @@ function FullPracticeTests({
   );
   const [module, setModule] = useState<MockModule | null>(null);
   const current = module && modules.includes(module) ? module : modules[0];
-  const visible = tests.filter(test => test.module === current);
+  // Cambridge papers read best newest book first, then Test 1–4; others keep their order.
+  const visible = tests
+    .filter(test => test.module === current)
+    .sort(
+      (a, b) =>
+        (b.bookNumber ?? 0) - (a.bookNumber ?? 0) ||
+        (a.testNumber ?? 0) - (b.testNumber ?? 0)
+    );
   if (!modules.length) return null;
 
   return (
@@ -587,7 +594,7 @@ function TestsHome({ initialMode }: { initialMode?: "practice" | "exam" }) {
     t => t.series === CAMBRIDGE.key && t.bookNumber && t.testNumber
   );
   const tests = allTests.filter(t => !cambridge.includes(t));
-  // Practice shows every full test; Mock tests offers the same tests as timed exams.
+  // Outside the Cambridge grid, Mock tests lists these by module.
   const libraryTests = tests;
 
   const completed = attempts.filter(
@@ -878,7 +885,8 @@ function TestsHome({ initialMode }: { initialMode?: "practice" | "exam" }) {
             <QuestionTypePractice tests={allTests} />
           )}
           {libraryMode === "practice" && (
-            <FullPracticeTests tests={libraryTests} actions={actions} />
+            // Every test, Cambridge ones included: each is a full module paper.
+            <FullPracticeTests tests={allTests} actions={actions} />
           )}
           {libraryMode === "exam" &&
             MODULE_ORDER.filter(module =>
