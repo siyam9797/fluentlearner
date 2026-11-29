@@ -1066,12 +1066,6 @@ function ListeningQuestionLayout({
     setActive(null);
     setHeld(null);
   };
-  // A summary (and any completion with a word list) sits in a box, like the paper.
-  const boxed =
-    optionGroups.length > 0 ||
-    questions.some(
-      question => question.type === "summary_completion" && inLayout(question)
-    );
   const layoutInstructions = questions.filter(question => {
     const number = numbers.get(question.id);
     return (
@@ -1149,18 +1143,13 @@ function ListeningQuestionLayout({
 
   return (
     <div className="text-[17px] leading-8">
-      <div
-        className={cn(
-          "overflow-hidden",
-          boxed &&
-            "rounded-[4px] border border-ink/20 py-1 [&_h2]:mt-2 [&_h3]:mb-3 [&_h3]:mt-2 [&_h3]:!font-bold [&_p]:mb-3"
-        )}
-      >
+      {/* Notes, summaries, tables and forms sit in a box, spaced like the paper. */}
+      <div className="overflow-hidden rounded-[4px] border border-ink/20 py-1 [&_h2]:!mb-4 [&_h2]:!mt-4 [&_h2]:!font-bold [&_h3]:!mb-4 [&_h3]:!mt-4 [&_h3]:!font-bold [&_li]:my-1 [&_li_p]:mb-0 [&_p]:mb-3 [&_ul]:mb-4">
         {/* One line per instruction line; blank lines close up instead of adding a gap. */}
         {layoutInstructions.map(question => (
           <div
             key={`instruction-${question.id}`}
-            className="space-y-1 px-5 pt-4 leading-7"
+            className="px-5 pt-3 leading-7"
           >
             {question
               .instruction!.split(/\r?\n/)
