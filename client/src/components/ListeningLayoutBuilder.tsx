@@ -1,7 +1,9 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Plus, Trash2 } from "lucide-react";
+import { nanoid } from "nanoid";
+import SortableList, { DragHandle, moveTo } from "@/components/SortableList";
 import AdminSelect from "@/components/AdminSelect";
 import RichLayoutEditor from "@/components/RichLayoutEditor";
 import InstructionInput from "@/components/InstructionInput";
@@ -44,6 +46,8 @@ type Props = {
     keys: string[],
     type: MockQuestionType
   ) => void;
+  /** Cards dragged into a new order: the completion groups and the question keys in that order. */
+  onReorder: (groups: LayoutGroup[], keys: string[]) => void;
   /** Adds choice, matching or labeling questions. */
   onCreateQuestions: (
     type: MockQuestionType,
@@ -72,6 +76,7 @@ export default function ListeningLayoutBuilder({
   value,
   onChange,
   onChangeType,
+  onReorder,
   questions,
   existingQuestionCount,
   onCreateQuestions,
@@ -148,14 +153,33 @@ export default function ListeningLayoutBuilder({
     setTypePickerOpen(false);
   };
 
+  // A stable id per completion group, so its editor travels with it when cards are reordered.
+  const groupIds = useRef<string[]>([]);
+  groups.forEach((_, index) => (groupIds.current[index] ??= nanoid()));
+
+  // A set's card covers its first question and the ones after it without an editor of their own.
+  const sets: { keys: string[]; number: number; node: ReactNode }[] = [];
+  questions.forEach(question => {
+    if (isCompletionType(question.type)) return;
+    if (question.editor)
+      sets.push({
+        keys: [question.key],
+        number: question.number,
+        node: question.editor,
+      });
+    else sets.at(-1)?.keys.push(question.key);
+  });
+
   // Groups sit in question order, before the first question numbered after them.
   const blocks = [
-    ...questions
-      .filter(question => question.editor)
-      .map(question => ({
-        order: question.number,
-        node: <div key={question.key}>{question.editor}</div>,
-      })),
+    ...sets.map(set => ({
+      id: [...set.keys].sort()[0],
+      order: set.number,
+      keys: set.keys,
+      group: null as number | null,
+      fixed: false,
+      node: set.node,
+    })),
     ...groups.map((group, index) => {
       const numbers = group.members.map(member => member.number);
       const first = numbers.length ? Math.min(...numbers) : Infinity;
@@ -163,14 +187,17 @@ export default function ListeningLayoutBuilder({
       const type =
         (group.type as MockQuestionType | null) ?? group.members.at(-1)?.type;
       return {
+        id: groupIds.current[index],
         order: first - 0.5,
+        keys: group.members.map(member => member.key),
+        group: index as number | null,
+        // A group without answer boxes has no place in the numbering yet.
+        fixed: !numbers.length,
         node: (
-          <div
-            key={`group-${index}`}
-            className="space-y-4 rounded-[var(--radius-card)] bg-[var(--admin-card)] p-4"
-          >
+          <div className="space-y-4 rounded-[var(--radius-card)] bg-[var(--admin-card)] p-4">
             {/* The same header as the other question cards: range, type, remove. */}
             <div className="flex flex-wrap items-center gap-2">
+              <DragHandle />
               <span className="rounded bg-gray-900 px-2 py-0.5 text-xs font-bold text-white">
                 {numbers.length
                   ? `Q${first}${last > first ? `–${last}` : ""}`
@@ -197,15 +224,19 @@ export default function ListeningLayoutBuilder({
                 type="button"
                 className="ml-auto rounded p-1.5 hover:bg-red-50"
                 aria-label="Remove this group"
-                onClick={() =>
-                  (!numbers.length ||
-                    confirm("Remove this group and its questions?")) &&
+                onClick={() => {
+                  if (
+                    numbers.length &&
+                    !confirm("Remove this group and its questions?")
+                  )
+                    return;
+                  groupIds.current.splice(index, 1);
                   onChange(
                     plainGroups().filter(
                       (_, groupIndex) => groupIndex !== index
                     )
-                  )
-                }
+                  );
+                }}
               >
                 <Trash2 className="h-4 w-4 text-red-500" />
               </button>
@@ -252,9 +283,33 @@ export default function ListeningLayoutBuilder({
     }),
   ].sort((a, b) => a.order - b.order);
 
+  const moveBlock = (from: number, to: number) => {
+    const next = moveTo(blocks, from, to);
+    const order = next.flatMap(block =>
+      block.group === null ? [] : [block.group]
+    );
+    const plain = plainGroups();
+    groupIds.current = order.map(index => groupIds.current[index]);
+    onReorder(
+      order.map(index => ({
+        ...plain[index],
+        // A group with questions keeps its instruction on the first one.
+        instruction: groups[index].members.length
+          ? ""
+          : plain[index].instruction,
+      })),
+      next.flatMap(block => block.keys)
+    );
+  };
+
   return (
     <div className="space-y-4">
-      {blocks.map(block => block.node)}
+      <SortableList
+        className="space-y-4"
+        label="question group"
+        items={blocks}
+        onMove={moveBlock}
+      />
 
       {typePickerOpen && (
         <div className="flex items-center gap-3">

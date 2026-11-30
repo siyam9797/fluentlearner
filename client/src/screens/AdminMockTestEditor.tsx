@@ -70,6 +70,7 @@ import AdminSelect from "@/components/AdminSelect";
 import AdminImageUploader from "@/components/AdminImageUploader";
 import MediaPicker from "@/components/MediaPicker";
 import ListeningLayoutBuilder from "@/components/ListeningLayoutBuilder";
+import SortableList, { DragHandle, moveTo } from "@/components/SortableList";
 import {
   isHtmlLayout,
   joinLayoutGroups,
@@ -810,6 +811,7 @@ function QuestionEditor({
   return (
     <div className="rounded-[var(--radius-card)] bg-[var(--admin-card)] p-4">
       <div className="mb-3 flex flex-wrap items-center gap-2">
+        <DragHandle />
         <span className="rounded bg-gray-900 px-2 py-0.5 text-xs font-bold text-white">
           Q{number}
         </span>
@@ -1173,6 +1175,7 @@ function MatchingGroupEditor({
   return (
     <div className="rounded-[var(--radius-card)] bg-[var(--admin-card)] p-4">
       <div className="mb-3 flex flex-wrap items-center gap-2">
+        <DragHandle />
         <span className="rounded bg-gray-900 px-2 py-0.5 text-xs font-bold text-white">
           Q{firstNumber}
           {lastNumber > firstNumber ? `–${lastNumber}` : ""}
@@ -1208,53 +1211,65 @@ function MatchingGroupEditor({
               Students type a word from the passage. Separate alternative
               answers with “/”, e.g. cover / lid.
             </span>
-            {questions.map((question, i) => (
-              <div key={question.key} className="space-y-1.5">
-                <div className="flex items-center gap-2">
-                  <span className="w-10 shrink-0 text-sm font-bold text-gray-500">
-                    Q{firstNumber + i}
-                  </span>
-                  <input
-                    className={inputClass}
-                    value={question.answers.join(" / ")}
-                    placeholder="Accepted answer"
-                    aria-label={`Accepted answers for question ${firstNumber + i}`}
-                    onChange={e =>
-                      setItem(i, {
-                        answers: e.target.value
-                          .split("/")
-                          .map(answer => answer.trimStart()),
-                      })
-                    }
-                  />
-                  {questions.length > 1 && (
-                    <button
-                      type="button"
-                      className="rounded p-1.5 hover:bg-red-50"
-                      aria-label={`Remove question ${firstNumber + i}`}
-                      onClick={() =>
-                        onChange(
-                          questions
-                            .filter((_, j) => j !== i)
-                            .map((item, j) =>
-                              j === 0
-                                ? { ...item, instruction: first.instruction }
-                                : item
+            <SortableList
+              className="space-y-2"
+              label="question"
+              onMove={(from, to) => onChange(reorderSet(questions, from, to))}
+              items={questions.map((question, i) => ({
+                id: question.key,
+                node: (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-2">
+                      <DragHandle />
+                      <span className="w-10 shrink-0 text-sm font-bold text-gray-500">
+                        Q{firstNumber + i}
+                      </span>
+                      <input
+                        className={inputClass}
+                        value={question.answers.join(" / ")}
+                        placeholder="Accepted answer"
+                        aria-label={`Accepted answers for question ${firstNumber + i}`}
+                        onChange={e =>
+                          setItem(i, {
+                            answers: e.target.value
+                              .split("/")
+                              .map(answer => answer.trimStart()),
+                          })
+                        }
+                      />
+                      {questions.length > 1 && (
+                        <button
+                          type="button"
+                          className="rounded p-1.5 hover:bg-red-50"
+                          aria-label={`Remove question ${firstNumber + i}`}
+                          onClick={() =>
+                            onChange(
+                              questions
+                                .filter((_, j) => j !== i)
+                                .map((item, j) =>
+                                  j === 0
+                                    ? {
+                                        ...item,
+                                        instruction: first.instruction,
+                                      }
+                                    : item
+                                )
                             )
-                        )
-                      }
-                    >
-                      <X className="h-4 w-4 text-red-500" />
-                    </button>
-                  )}
-                </div>
-                <ExplanationInput
-                  number={firstNumber + i}
-                  value={question.explanation}
-                  onChange={explanation => setItem(i, { explanation })}
-                />
-              </div>
-            ))}
+                          }
+                        >
+                          <X className="h-4 w-4 text-red-500" />
+                        </button>
+                      )}
+                    </div>
+                    <ExplanationInput
+                      number={firstNumber + i}
+                      value={question.explanation}
+                      onChange={explanation => setItem(i, { explanation })}
+                    />
+                  </div>
+                ),
+              }))}
+            />
             {canAddItem && (
               <button
                 type="button"
@@ -1357,71 +1372,83 @@ function MatchingGroupEditor({
                         : "Items to match"
                   } · correct ${labeling ? "letter" : "option"}`}
             </span>
-            {questions.map((question, i) => (
-              <div key={question.key} className="space-y-1.5">
-                <div className="flex items-center gap-2">
-                  <span className="w-7 shrink-0 text-sm font-bold text-gray-500">
-                    {firstNumber + i}
-                  </span>
-                  <input
-                    className={inputClass}
-                    value={question.prompt}
-                    placeholder={
-                      words
-                        ? words.placeholder
-                        : diagram
-                          ? "Label (optional — the number is on the diagram)"
-                          : labeling
-                            ? "e.g. Exhibition"
-                            : "Item students match to an option"
-                    }
-                    onChange={e => setItem(i, { prompt: e.target.value })}
-                  />
-                  <AdminSelect
-                    value={question.answers[0] ?? ""}
-                    onChange={e =>
-                      setItem(i, {
-                        answers: e.target.value ? [e.target.value] : [],
-                      })
-                    }
-                    className="w-[92px] shrink-0"
-                    aria-label={`Correct option for item ${firstNumber + i}`}
-                  >
-                    <option value="">Ans</option>
-                    {options.map((_, j) => (
-                      <option key={j} value={key(j)}>
-                        {key(j)}
-                      </option>
-                    ))}
-                  </AdminSelect>
-                  {questions.length > 1 && (
-                    <button
-                      type="button"
-                      className="rounded p-1.5 hover:bg-red-50"
-                      aria-label={`Remove item ${firstNumber + i}`}
-                      onClick={() =>
-                        onChange(
-                          questions
-                            .filter((_, j) => j !== i)
-                            .map((item, j) =>
-                              j === 0
-                                ? { ...item, instruction: first.instruction }
-                                : item
+            <SortableList
+              className="space-y-2"
+              label="question"
+              onMove={(from, to) => onChange(reorderSet(questions, from, to))}
+              items={questions.map((question, i) => ({
+                id: question.key,
+                node: (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-2">
+                      <DragHandle />
+                      <span className="w-7 shrink-0 text-sm font-bold text-gray-500">
+                        {firstNumber + i}
+                      </span>
+                      <input
+                        className={inputClass}
+                        value={question.prompt}
+                        placeholder={
+                          words
+                            ? words.placeholder
+                            : diagram
+                              ? "Label (optional — the number is on the diagram)"
+                              : labeling
+                                ? "e.g. Exhibition"
+                                : "Item students match to an option"
+                        }
+                        onChange={e => setItem(i, { prompt: e.target.value })}
+                      />
+                      <AdminSelect
+                        value={question.answers[0] ?? ""}
+                        onChange={e =>
+                          setItem(i, {
+                            answers: e.target.value ? [e.target.value] : [],
+                          })
+                        }
+                        className="w-[92px] shrink-0"
+                        aria-label={`Correct option for item ${firstNumber + i}`}
+                      >
+                        <option value="">Ans</option>
+                        {options.map((_, j) => (
+                          <option key={j} value={key(j)}>
+                            {key(j)}
+                          </option>
+                        ))}
+                      </AdminSelect>
+                      {questions.length > 1 && (
+                        <button
+                          type="button"
+                          className="rounded p-1.5 hover:bg-red-50"
+                          aria-label={`Remove item ${firstNumber + i}`}
+                          onClick={() =>
+                            onChange(
+                              questions
+                                .filter((_, j) => j !== i)
+                                .map((item, j) =>
+                                  j === 0
+                                    ? {
+                                        ...item,
+                                        instruction: first.instruction,
+                                      }
+                                    : item
+                                )
                             )
-                        )
-                      }
-                    >
-                      <X className="h-4 w-4 text-red-500" />
-                    </button>
-                  )}
-                </div>
-                <ExplanationInput
-                  number={firstNumber + i}
-                  value={question.explanation}
-                  onChange={explanation => setItem(i, { explanation })}
-                />
-              </div>
-            ))}
+                          }
+                        >
+                          <X className="h-4 w-4 text-red-500" />
+                        </button>
+                      )}
+                    </div>
+                    <ExplanationInput
+                      number={firstNumber + i}
+                      value={question.explanation}
+                      onChange={explanation => setItem(i, { explanation })}
+                    />
+                  </div>
+                ),
+              }))}
+            />
             {canAddItem && (
               <button
                 type="button"
@@ -1531,6 +1558,15 @@ function setGroups(questions: QuestionDraft[]) {
   return groups;
 }
 
+/** A set's questions in a new order. The instructions stay at the top of the set. */
+function reorderSet(questions: QuestionDraft[], from: number, to: number) {
+  const { instruction } = questions[0];
+  return moveTo(questions, from, to).map((question, index) => ({
+    ...question,
+    instruction: index === 0 ? instruction : "",
+  }));
+}
+
 /** One card for a run of statements: the instructions once, then a line per question. */
 function StatementGroupEditor({
   firstNumber,
@@ -1562,6 +1598,7 @@ function StatementGroupEditor({
   return (
     <div className="space-y-4 rounded-[var(--radius-card)] bg-[var(--admin-card)] p-4">
       <div className="flex flex-wrap items-center gap-2">
+        <DragHandle />
         <span className="rounded bg-gray-900 px-2 py-0.5 text-xs font-bold text-white">
           Q{firstNumber}
           {lastNumber > firstNumber && `–${lastNumber}`}
@@ -1584,63 +1621,70 @@ function StatementGroupEditor({
         />
       </Field>
 
-      <div className="space-y-2">
-        {questions.map((question, i) => (
-          <div key={question.key} className="flex flex-wrap items-center gap-2">
-            <span className="w-7 shrink-0 text-sm font-bold text-gray-500">
-              {firstNumber + i}
-            </span>
-            <textarea
-              className={cn(
-                inputClass,
-                "field-sizing-content min-h-11 min-w-0 flex-1 resize-none"
-              )}
-              rows={1}
-              value={question.prompt}
-              placeholder="Statement"
-              aria-label={`Question ${firstNumber + i}`}
-              onChange={e => setItem(i, { prompt: e.target.value })}
-            />
-            <AdminSelect
-              value={question.answers[0] ?? ""}
-              onChange={e =>
-                setItem(i, {
-                  answers: e.target.value ? [e.target.value] : [],
-                })
-              }
-              className="w-[130px] shrink-0"
-              aria-label={`Correct answer for question ${firstNumber + i}`}
-            >
-              <option value="">Answer</option>
-              {choices.map(choice => (
-                <option key={choice} value={choice}>
-                  {choice}
-                </option>
-              ))}
-            </AdminSelect>
-            <ExplanationInput
-              inline
-              number={firstNumber + i}
-              value={question.explanation}
-              onChange={explanation => setItem(i, { explanation })}
-            />
-            <button
-              type="button"
-              className="rounded p-1.5 hover:bg-red-50 disabled:invisible"
-              disabled={questions.length === 1}
-              aria-label={`Remove question ${firstNumber + i}`}
-              onClick={() => {
-                const rest = questions.filter((_, j) => j !== i);
-                // The instructions belong to the group, not the removed line.
-                rest[0] = { ...rest[0], instruction: first.instruction };
-                onChange(rest);
-              }}
-            >
-              <X className="h-4 w-4 text-red-500" />
-            </button>
-          </div>
-        ))}
-      </div>
+      <SortableList
+        className="space-y-2"
+        label="question"
+        onMove={(from, to) => onChange(reorderSet(questions, from, to))}
+        items={questions.map((question, i) => ({
+          id: question.key,
+          node: (
+            <div className="flex flex-wrap items-center gap-2">
+              <DragHandle />
+              <span className="w-7 shrink-0 text-sm font-bold text-gray-500">
+                {firstNumber + i}
+              </span>
+              <textarea
+                className={cn(
+                  inputClass,
+                  "field-sizing-content min-h-11 min-w-0 flex-1 resize-none"
+                )}
+                rows={1}
+                value={question.prompt}
+                placeholder="Statement"
+                aria-label={`Question ${firstNumber + i}`}
+                onChange={e => setItem(i, { prompt: e.target.value })}
+              />
+              <AdminSelect
+                value={question.answers[0] ?? ""}
+                onChange={e =>
+                  setItem(i, {
+                    answers: e.target.value ? [e.target.value] : [],
+                  })
+                }
+                className="w-[130px] shrink-0"
+                aria-label={`Correct answer for question ${firstNumber + i}`}
+              >
+                <option value="">Answer</option>
+                {choices.map(choice => (
+                  <option key={choice} value={choice}>
+                    {choice}
+                  </option>
+                ))}
+              </AdminSelect>
+              <ExplanationInput
+                inline
+                number={firstNumber + i}
+                value={question.explanation}
+                onChange={explanation => setItem(i, { explanation })}
+              />
+              <button
+                type="button"
+                className="rounded p-1.5 hover:bg-red-50 disabled:invisible"
+                disabled={questions.length === 1}
+                aria-label={`Remove question ${firstNumber + i}`}
+                onClick={() => {
+                  const rest = questions.filter((_, j) => j !== i);
+                  // The instructions belong to the group, not the removed line.
+                  rest[0] = { ...rest[0], instruction: first.instruction };
+                  onChange(rest);
+                }}
+              >
+                <X className="h-4 w-4 text-red-500" />
+              </button>
+            </div>
+          ),
+        }))}
+      />
 
       {canAddItem && (
         <button
@@ -1692,6 +1736,7 @@ function ChoiceGroupEditor({
   return (
     <div className="space-y-4 rounded-[var(--radius-card)] bg-[var(--admin-card)] p-4">
       <div className="flex flex-wrap items-center gap-2">
+        <DragHandle />
         <span className="rounded bg-gray-900 px-2 py-0.5 text-xs font-bold text-white">
           Q{firstNumber}
           {lastNumber > firstNumber && `–${lastNumber}`}
@@ -1714,117 +1759,128 @@ function ChoiceGroupEditor({
         />
       </Field>
 
-      <div className="divide-y divide-[var(--admin-border)]">
-        {questions.map((question, i) => (
-          <div key={question.key} className="space-y-2 py-4 first:pt-0">
-            <div className="flex items-center gap-2">
-              <span className="min-w-7 shrink-0 text-sm font-bold text-gray-500">
-                {label(i)}
-              </span>
-              <textarea
-                className={cn(
-                  inputClass,
-                  "field-sizing-content min-h-11 min-w-0 flex-1 resize-none font-medium"
-                )}
-                rows={1}
-                value={question.prompt}
-                placeholder="Question"
-                aria-label={`Question ${label(i)}`}
-                onChange={e => setItem(i, { prompt: e.target.value })}
-              />
-              <button
-                type="button"
-                className="rounded p-1.5 hover:bg-red-50 disabled:invisible"
-                disabled={questions.length === 1}
-                aria-label={`Remove question ${label(i)}`}
-                onClick={() => {
-                  const rest = questions.filter((_, j) => j !== i);
-                  // The instructions belong to the group, not the removed question.
-                  rest[0] = { ...rest[0], instruction: first.instruction };
-                  onChange(rest);
-                }}
-              >
-                <Trash2 className="h-4 w-4 text-red-500" />
-              </button>
-            </div>
+      <SortableList
+        className="divide-y divide-[var(--admin-border)]"
+        itemClassName="py-4 first:pt-0"
+        label="question"
+        onMove={(from, to) => onChange(reorderSet(questions, from, to))}
+        items={questions.map((question, i) => ({
+          id: question.key,
+          node: (
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <DragHandle />
+                <span className="min-w-7 shrink-0 text-sm font-bold text-gray-500">
+                  {label(i)}
+                </span>
+                <textarea
+                  className={cn(
+                    inputClass,
+                    "field-sizing-content min-h-11 min-w-0 flex-1 resize-none font-medium"
+                  )}
+                  rows={1}
+                  value={question.prompt}
+                  placeholder="Question"
+                  aria-label={`Question ${label(i)}`}
+                  onChange={e => setItem(i, { prompt: e.target.value })}
+                />
+                <button
+                  type="button"
+                  className="rounded p-1.5 hover:bg-red-50 disabled:invisible"
+                  disabled={questions.length === 1}
+                  aria-label={`Remove question ${label(i)}`}
+                  onClick={() => {
+                    const rest = questions.filter((_, j) => j !== i);
+                    // The instructions belong to the group, not the removed question.
+                    rest[0] = { ...rest[0], instruction: first.instruction };
+                    onChange(rest);
+                  }}
+                >
+                  <Trash2 className="h-4 w-4 text-red-500" />
+                </button>
+              </div>
 
-            {/* Options: tick the correct one(s) beside each. */}
-            <div className="space-y-1.5 pl-9">
-              {question.options.map((option, j) => {
-                const letter = optionLetter(j);
-                return (
-                  <div key={j} className="flex items-center gap-2">
-                    <input
-                      type={picks === 1 ? "radio" : "checkbox"}
-                      name={`correct-${question.key}`}
-                      checked={question.answers.includes(letter)}
-                      onChange={event =>
-                        setItem(i, {
-                          answers:
-                            picks === 1
-                              ? [letter]
-                              : event.target.checked
-                                ? [...question.answers, letter].slice(0, picks)
-                                : question.answers.filter(a => a !== letter),
-                        })
-                      }
-                      aria-label={`Mark option ${letter} of question ${label(i)} correct`}
-                    />
-                    <span className="w-4 text-sm font-bold text-gray-500">
-                      {letter}
-                    </span>
-                    <input
-                      className={cn(inputClass, "!h-9 min-w-0 flex-1")}
-                      value={option}
-                      placeholder={`Option ${letter}`}
-                      onChange={e =>
-                        setItem(i, {
-                          options: question.options.map((o, k) =>
-                            k === j ? e.target.value : o
-                          ),
-                        })
-                      }
-                    />
+              {/* Options: tick the correct one(s) beside each. */}
+              <div className="space-y-1.5 pl-9">
+                {question.options.map((option, j) => {
+                  const letter = optionLetter(j);
+                  return (
+                    <div key={j} className="flex items-center gap-2">
+                      <input
+                        type={picks === 1 ? "radio" : "checkbox"}
+                        name={`correct-${question.key}`}
+                        checked={question.answers.includes(letter)}
+                        onChange={event =>
+                          setItem(i, {
+                            answers:
+                              picks === 1
+                                ? [letter]
+                                : event.target.checked
+                                  ? [...question.answers, letter].slice(
+                                      0,
+                                      picks
+                                    )
+                                  : question.answers.filter(a => a !== letter),
+                          })
+                        }
+                        aria-label={`Mark option ${letter} of question ${label(i)} correct`}
+                      />
+                      <span className="w-4 text-sm font-bold text-gray-500">
+                        {letter}
+                      </span>
+                      <input
+                        className={cn(inputClass, "!h-9 min-w-0 flex-1")}
+                        value={option}
+                        placeholder={`Option ${letter}`}
+                        onChange={e =>
+                          setItem(i, {
+                            options: question.options.map((o, k) =>
+                              k === j ? e.target.value : o
+                            ),
+                          })
+                        }
+                      />
+                      <button
+                        type="button"
+                        className="rounded p-1.5 hover:bg-red-50 disabled:invisible"
+                        disabled={question.options.length <= 2}
+                        aria-label={`Remove option ${letter} of question ${label(i)}`}
+                        onClick={() =>
+                          setItem(i, {
+                            options: question.options.filter((_, k) => k !== j),
+                            answers: [],
+                          })
+                        }
+                      >
+                        <X className="h-4 w-4 text-red-500" />
+                      </button>
+                    </div>
+                  );
+                })}
+                <div className="flex flex-wrap items-center gap-2">
+                  {question.options.length < 10 && (
                     <button
                       type="button"
-                      className="rounded p-1.5 hover:bg-red-50 disabled:invisible"
-                      disabled={question.options.length <= 2}
-                      aria-label={`Remove option ${letter} of question ${label(i)}`}
+                      className="mr-3 text-xs font-medium text-red-600 hover:underline"
                       onClick={() =>
-                        setItem(i, {
-                          options: question.options.filter((_, k) => k !== j),
-                          answers: [],
-                        })
+                        setItem(i, { options: [...question.options, ""] })
                       }
                     >
-                      <X className="h-4 w-4 text-red-500" />
+                      + Add option
                     </button>
-                  </div>
-                );
-              })}
-              <div className="flex flex-wrap items-center gap-2">
-                {question.options.length < 10 && (
-                  <button
-                    type="button"
-                    className="mr-3 text-xs font-medium text-red-600 hover:underline"
-                    onClick={() =>
-                      setItem(i, { options: [...question.options, ""] })
-                    }
-                  >
-                    + Add option
-                  </button>
-                )}
-                <ExplanationInput
-                  inline
-                  number={numberOf(i)}
-                  value={question.explanation}
-                  onChange={explanation => setItem(i, { explanation })}
-                />
+                  )}
+                  <ExplanationInput
+                    inline
+                    number={numberOf(i)}
+                    value={question.explanation}
+                    onChange={explanation => setItem(i, { explanation })}
+                  />
+                </div>
               </div>
             </div>
-          </div>
-        ))}
-      </div>
+          ),
+        }))}
+      />
 
       {canAddItem && (
         <button
@@ -3397,6 +3453,47 @@ export default function AdminMockTestEditor() {
             return syncLayoutGroups(retyped, index, groups, type);
           })
         }
+        onReorder={(groups, keys) => {
+          const questions = keys.flatMap(
+            key => section.questions.find(item => item.key === key) ?? []
+          );
+          // Empty groups have no keys; every question must still be there.
+          if (questions.length !== section.questions.length) return;
+          // Two sets of one type would merge if the lower one had no instructions of its own.
+          const merges = questions.some((question, index) => {
+            const previous = questions[index - 1];
+            return (
+              previous?.type === question.type &&
+              !question.instruction.trim() &&
+              !isCompletionType(question.type) &&
+              (isGroupedType(question.type) ||
+                !!FIXED_CHOICES[question.type] ||
+                !!choiceSelectionCount(question.type)) &&
+              section.questions.indexOf(previous) !==
+                section.questions.indexOf(question) - 1
+            );
+          });
+          if (merges) {
+            toast.error(
+              "Add instructions to both sets of this type first, so they stay separate."
+            );
+            return;
+          }
+          setSections(prev =>
+            renumberLayouts(
+              prev,
+              prev.map(item =>
+                item.key === section.key
+                  ? {
+                      ...item,
+                      questions,
+                      questionLayout: joinLayoutGroups(groups),
+                    }
+                  : item
+              )
+            )
+          );
+        }}
         maxQuestions={maxQuestions}
         sectionWord={module === "reading" ? "passage" : "part"}
         value={section.questionLayout}
