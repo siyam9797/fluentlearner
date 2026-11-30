@@ -59,10 +59,13 @@ import { Link, useLocation } from "@/lib/router";
 import { cn } from "@/lib/utils";
 import type { DriveKind } from "@shared/googleDrive";
 import {
+  BOOK_SERIES,
   CAMBRIDGE,
   MODULE_LABELS,
   PRACTICE_TYPES,
+  bookTitle,
   formatBand,
+  seriesModuleTitle,
   type MockModule,
 } from "@shared/mock";
 
@@ -474,14 +477,30 @@ function FullPracticeTests({
   );
   const [module, setModule] = useState<MockModule | null>(null);
   const current = module && modules.includes(module) ? module : modules[0];
-  // Cambridge papers read best newest book first, then Test 1–4; others keep their order.
-  const visible = tests
+  // One group per book: series in their usual order, newest book first, then Test 1, 2, 3…
+  // Tests that belong to no book come last.
+  const seriesRank = (test: StudentTest) => {
+    const index = BOOK_SERIES.findIndex(series => series.key === test.series);
+    return index < 0 || !test.bookNumber ? BOOK_SERIES.length : index;
+  };
+  const groups = new Map<string, StudentTest[]>();
+  tests
     .filter(test => test.module === current)
     .sort(
       (a, b) =>
+        seriesRank(a) - seriesRank(b) ||
         (b.bookNumber ?? 0) - (a.bookNumber ?? 0) ||
         (a.testNumber ?? 0) - (b.testNumber ?? 0)
-    );
+    )
+    .forEach(test => {
+      const title =
+        seriesRank(test) < BOOK_SERIES.length
+          ? bookTitle(test.series!, test.bookNumber!)
+          : "Other tests";
+      groups.set(title, [...(groups.get(title) ?? []), test]);
+    });
+  // No heading when nothing belongs to a book.
+  const headed = groups.size > 1 || !groups.has("Other tests");
   if (!modules.length) return null;
 
   return (
@@ -531,69 +550,90 @@ function FullPracticeTests({
         })}
       </div>
 
-      <ul className="mt-6 rounded-[var(--radius-card)] bg-[var(--student-card)] ring-1 ring-ink/8">
-        {visible.map((test, index) => {
-          const action = actionFor(test);
-          return (
-            <li
-              key={test.id}
-              className={cn(
-                "flex flex-wrap items-center justify-between gap-4 px-5 py-4",
-                index > 0 && "border-t border-ink/10"
-              )}
-            >
-              <div className="min-w-0 flex-1">
-                <p className="font-medium">{test.title}</p>
-                {test.description && (
-                  <p className="mt-0.5 line-clamp-2 text-sm text-ink/60">
-                    {test.description}
-                  </p>
-                )}
-                <p className="mt-1 text-sm text-ink/60">
-                  {test.questionCount} question
-                  {test.questionCount === 1 ? "" : "s"}
-                  {test.bestBand !== null && (
-                    <>
-                      {" "}
-                      · Best band{" "}
-                      <strong className="text-ink">
-                        {formatBand(test.bestBand)}
-                      </strong>
-                    </>
+      {Array.from(groups, ([title, items]) => (
+        <div key={title} className="mt-6">
+          {headed && <h3 className="mb-3 text-xl">{title}</h3>}
+          <ul className="rounded-[var(--radius-card)] bg-[var(--student-card)] ring-1 ring-ink/8">
+            {items.map((test, index) => {
+              const action = actionFor(test);
+              return (
+                <li
+                  key={test.id}
+                  className={cn(
+                    "flex flex-wrap items-center justify-between gap-4 px-5 py-4",
+                    index > 0 && "border-t border-ink/10"
                   )}
-                  {test.lastAttempt && !test.inProgressAttemptId && (
-                    <>
-                      {" "}
-                      ·{" "}
-                      <Link
-                        href={`/student/attempts/${test.lastAttempt.id}`}
-                        className="underline"
-                      >
-                        Review last attempt
-                      </Link>
-                    </>
-                  )}
-                </p>
-              </div>
-              {action ? (
-                <button
-                  type="button"
-                  className="hv-btn hv-btn-dark"
-                  disabled={starting}
-                  onClick={action.run}
                 >
-                  <span className="hv-btn-label">
-                    <span>{action.label}</span>
-                    <span aria-hidden="true">{action.label}</span>
-                  </span>
-                </button>
-              ) : (
-                <span className="text-sm text-ink/60">No attempts left</span>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium">
+                      {/* The book is in the heading, so its tests only need their number. */}
+                      {test.series &&
+                      test.bookNumber &&
+                      test.testNumber &&
+                      test.title ===
+                        seriesModuleTitle(
+                          test.series,
+                          test.bookNumber,
+                          test.testNumber,
+                          test.module
+                        )
+                        ? `Test ${test.testNumber}`
+                        : test.title}
+                    </p>
+                    {test.description && (
+                      <p className="mt-0.5 line-clamp-2 text-sm text-ink/60">
+                        {test.description}
+                      </p>
+                    )}
+                    <p className="mt-1 text-sm text-ink/60">
+                      {test.questionCount} question
+                      {test.questionCount === 1 ? "" : "s"}
+                      {test.bestBand !== null && (
+                        <>
+                          {" "}
+                          · Best band{" "}
+                          <strong className="text-ink">
+                            {formatBand(test.bestBand)}
+                          </strong>
+                        </>
+                      )}
+                      {test.lastAttempt && !test.inProgressAttemptId && (
+                        <>
+                          {" "}
+                          ·{" "}
+                          <Link
+                            href={`/student/attempts/${test.lastAttempt.id}`}
+                            className="underline"
+                          >
+                            Review last attempt
+                          </Link>
+                        </>
+                      )}
+                    </p>
+                  </div>
+                  {action ? (
+                    <button
+                      type="button"
+                      className="hv-btn hv-btn-dark"
+                      disabled={starting}
+                      onClick={action.run}
+                    >
+                      <span className="hv-btn-label">
+                        <span>{action.label}</span>
+                        <span aria-hidden="true">{action.label}</span>
+                      </span>
+                    </button>
+                  ) : (
+                    <span className="text-sm text-ink/60">
+                      No attempts left
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
     </section>
   );
 }
