@@ -59,7 +59,7 @@ type Props = {
   types?: readonly MockQuestionType[];
   /** Default instruction for each type. */
   typeInstructions?: Partial<Record<MockQuestionType, string>>;
-  /** Most questions this part may hold (10 per Listening part). */
+  /** Most questions this part or passage may hold. */
   maxQuestions?: number;
   /** "part" or "passage", for the hints. */
   sectionWord?: string;
@@ -374,7 +374,7 @@ export default function ListeningLayoutBuilder({
                 {!maxGroups && (
                   <option value={0}>
                     {sectionWord === "passage"
-                      ? "Test is full"
+                      ? "Passage is full"
                       : "Part is full"}
                   </option>
                 )}
@@ -425,9 +425,7 @@ export default function ListeningLayoutBuilder({
           </button>
         ) : (
           <p className="rounded-[var(--radius-card)] bg-[var(--admin-card)] px-5 py-4 text-center text-sm text-[#747d87]">
-            {sectionWord === "passage"
-              ? "All 40 questions for this test have been added."
-              : `All ${maxQuestions} questions for this part have been added.`}
+            {`All ${maxQuestions} questions for this ${sectionWord} have been added.`}
           </p>
         ))}
     </div>

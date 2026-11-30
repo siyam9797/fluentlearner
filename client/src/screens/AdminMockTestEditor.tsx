@@ -310,6 +310,20 @@ const MATCHING_WORDS: Partial<
   },
 };
 
+/** How many question numbers these questions take ("Choose TWO" takes two). */
+const questionTotal = (questions: QuestionDraft[]) =>
+  questions.reduce(
+    (total, question) =>
+      total + Math.max(1, choiceSelectionCount(question.type)),
+    0
+  );
+
+/** Most questions a part or passage holds, as on the paper: Listening 10 each, Reading 13, 13, 14. */
+function sectionLimit(module: "listening" | "reading", index: number) {
+  const part = PAPER_LAYOUT[module][index] ?? PAPER_LAYOUT[module].at(-1)!;
+  return part.to - part.from + 1;
+}
+
 /**
  * Question numbers run across parts, so a removed or resized question shifts the [[n]]
  * answer boxes after it. A removed question's own box goes with it.
@@ -3072,13 +3086,6 @@ export default function AdminMockTestEditor() {
     setSections(renumberLayouts(sections, next));
     return questionStartNumber(next, sectionIndex, at);
   };
-  const readingTotal = sections
-    .flatMap(section => section.questions)
-    .reduce(
-      (total, question) =>
-        total + Math.max(1, choiceSelectionCount(question.type)),
-      0
-    );
   const defaultType = MODULE_QUESTION_TYPES[settings.module][0];
   // Full Listening and Reading tests are built with the question builder (types, layout, answer key).
   const usesBuilder =
@@ -3091,22 +3098,7 @@ export default function AdminMockTestEditor() {
     const module = settings.module === "reading" ? "reading" : "listening";
     const builderTypes: readonly MockQuestionType[] =
       BUILDER_QUESTION_TYPES[module];
-    const sectionTotal = (item: SectionDraft) =>
-      item.questions.reduce(
-        (total, question) =>
-          total + Math.max(1, choiceSelectionCount(question.type)),
-        0
-      );
-    // 10 questions per Listening part; a Reading test has 40 across its passages.
-    const maxQuestions =
-      module === "listening"
-        ? 10
-        : 40 -
-          sections.reduce(
-            (total, item, index) =>
-              index === sIndex ? total : total + sectionTotal(item),
-            0
-          );
+    const maxQuestions = sectionLimit(module, sIndex);
     const typeInstructions =
       module === "reading"
         ? READING_TYPE_INSTRUCTIONS
@@ -3788,7 +3780,10 @@ export default function AdminMockTestEditor() {
                     // Matching Headings: a box above each paragraph, as in the real test.
                     insertLabel="+ Heading box"
                     newLabel="New heading box"
-                    canCreate={readingTotal < 40}
+                    canCreate={
+                      questionTotal(section.questions) <
+                      sectionLimit("reading", sIndex)
+                    }
                     onCreate={() => createHeadingQuestion(sIndex)}
                     questions={section.questions.flatMap(
                       (question, questionIndex) =>
