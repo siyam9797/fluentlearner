@@ -1226,14 +1226,12 @@ function MatchingGroupEditor({
                       </span>
                       <input
                         className={inputClass}
-                        value={question.answers.join(" / ")}
+                        value={question.answers.join("/")}
                         placeholder="Accepted answer"
                         aria-label={`Accepted answers for question ${firstNumber + i}`}
                         onChange={e =>
                           setItem(i, {
-                            answers: e.target.value
-                              .split("/")
-                              .map(answer => answer.trimStart()),
+                            answers: e.target.value.split("/"),
                           })
                         }
                       />
@@ -1957,12 +1955,10 @@ function CompletionAnswerInput({
   return (
     <input
       className={cn(inputClass, "min-w-0 flex-1")}
-      value={answers.join(" / ")}
+      value={answers.join("/")}
       placeholder="Accepted answers, e.g. library / the library"
       aria-label={`Accepted answers for question ${number}`}
-      onChange={e =>
-        onChange(e.target.value.split("/").map(answer => answer.trimStart()))
-      }
+      onChange={e => onChange(e.target.value.split("/"))}
     />
   );
 }
@@ -2322,13 +2318,13 @@ function AnswerKeyRow({
       ) : (
         <input
           className="h-9 rounded-[var(--radius-control)] border border-[var(--admin-border)] bg-transparent px-3 text-sm outline-none transition-colors hover:border-[var(--admin-body)] focus:border-[var(--admin-primary)]"
-          value={question.answers.join(" / ")}
+          value={question.answers.join("/")}
           placeholder="e.g. library / the library"
           aria-label={`Accepted answers for question ${number}`}
           onChange={e =>
             onChange({
               ...question,
-              answers: e.target.value.split("/").map(a => a.trimStart()),
+              answers: e.target.value.split("/"),
             })
           }
         />
