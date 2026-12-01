@@ -70,6 +70,13 @@ import AdminSelect from "@/components/AdminSelect";
 import AdminImageUploader from "@/components/AdminImageUploader";
 import MediaPicker from "@/components/MediaPicker";
 import ListeningLayoutBuilder from "@/components/ListeningLayoutBuilder";
+import MoveToSection from "@/components/MoveToSection";
+import {
+  moveBlocker,
+  moveQuestions,
+  removeBoxes,
+  type Move,
+} from "@/lib/moveQuestions";
 import SortableList, { DragHandle, moveTo } from "@/components/SortableList";
 import {
   isHtmlLayout,
@@ -864,6 +871,7 @@ function QuestionEditor({
           </span>
         )}
         <div className="ml-auto flex items-center gap-1">
+          <MoveToSection />
           {!locked && (
             <>
               <button
@@ -1196,10 +1204,12 @@ function MatchingGroupEditor({
           {lastNumber > firstNumber ? `–${lastNumber}` : ""}
         </span>
         <TypeSelect value={first.type} types={types} onChange={onRetype} />
+        <div className="ml-auto" />
+        <MoveToSection />
         <button
           type="button"
           onClick={onRemove}
-          className="ml-auto rounded p-1.5 hover:bg-red-50"
+          className="rounded p-1.5 hover:bg-red-50"
           aria-label="Remove question group"
         >
           <Trash2 className="h-4 w-4 text-red-500" />
@@ -1617,10 +1627,12 @@ function StatementGroupEditor({
           {lastNumber > firstNumber && `–${lastNumber}`}
         </span>
         <TypeSelect value={first.type} types={types} onChange={onRetype} />
+        <div className="ml-auto" />
+        <MoveToSection />
         <button
           type="button"
           onClick={onRemove}
-          className="ml-auto rounded p-1.5 hover:bg-red-50"
+          className="rounded p-1.5 hover:bg-red-50"
           aria-label="Remove this group"
         >
           <Trash2 className="h-4 w-4 text-red-500" />
@@ -1755,10 +1767,12 @@ function ChoiceGroupEditor({
           {lastNumber > firstNumber && `–${lastNumber}`}
         </span>
         <TypeSelect value={first.type} types={types} onChange={onRetype} />
+        <div className="ml-auto" />
+        <MoveToSection />
         <button
           type="button"
           onClick={onRemove}
-          className="ml-auto rounded p-1.5 hover:bg-red-50"
+          className="rounded p-1.5 hover:bg-red-50"
           aria-label="Remove this group"
         >
           <Trash2 className="h-4 w-4 text-red-500" />
@@ -2841,9 +2855,11 @@ export default function AdminMockTestEditor() {
   // Runs when heading questions appear or their text changes (and when the passage loses focus),
   // not on every keystroke in the passage, which would move the cursor.
   const headingQuestions = sections
-    .flatMap(section => section.questions)
-    .filter(question => question.type === "matching_headings")
-    .map(question => `${question.key}:${question.prompt}`)
+    .flatMap((section, sectionIndex) =>
+      section.questions
+        .filter(question => question.type === "matching_headings")
+        .map(question => `${sectionIndex}:${question.key}:${question.prompt}`)
+    )
     .join("|");
   useEffect(addHeadingBoxes, [headingQuestions]);
 
@@ -3135,17 +3151,7 @@ export default function AdminMockTestEditor() {
       ]);
       if (boxes.length)
         updateSection(section.key, {
-          content: boxes.reduce(
-            (content, number) =>
-              content.replace(
-                new RegExp(
-                  `(<p( style="[^"]*")?>)?(<span data-answer-box(="")?>)?\\[\\[${number}\\]\\](</span>)?(</p>)?`,
-                  "g"
-                ),
-                ""
-              ),
-            section.content
-          ),
+          content: removeBoxes(section.content, boxes),
         });
     };
     const questionEditors = section.questions.map((question, questionIndex) => {
@@ -3410,8 +3416,48 @@ export default function AdminMockTestEditor() {
       }
       return <Fragment key={question.key}>{row(written)}</Fragment>;
     });
+    const sectionWord = module === "reading" ? "Passage" : "Part";
+    const moveTargets = (keys: string[], group: number | null) => {
+      const move = (to: number): Move => ({ from: sIndex, to, keys, group });
+      return {
+        options: sections.flatMap((_, to) =>
+          to === sIndex
+            ? []
+            : [
+                {
+                  index: to,
+                  label: `${sectionWord} ${to + 1}`,
+                  blocker: moveBlocker(sections, move(to), {
+                    limit: sectionLimit(module, to),
+                    needsAudio: module === "listening",
+                  }),
+                },
+              ]
+        ),
+        move: (to: number) => {
+          // Heading boxes are placed again in the new passage.
+          const headings = section.questions.flatMap((question, index) => {
+            if (
+              !keys.includes(question.key) ||
+              question.type !== "matching_headings"
+            )
+              return [];
+            boxedHeadings.current.delete(question.key);
+            return [questionStartNumber(sections, sIndex, index)];
+          });
+          setSections(
+            renumberLayouts(
+              sections,
+              moveQuestions(sections, move(to), headings)
+            )
+          );
+          toast.success(`Moved to ${sectionWord} ${to + 1}`);
+        },
+      };
+    };
     return (
       <ListeningLayoutBuilder
+        moveTargets={moveTargets}
         types={builderTypes}
         typeInstructions={typeInstructions}
         onChangeType={(groups, keys, type) =>

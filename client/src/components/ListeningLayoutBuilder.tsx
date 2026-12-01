@@ -7,6 +7,10 @@ import SortableList, { DragHandle, moveTo } from "@/components/SortableList";
 import AdminSelect from "@/components/AdminSelect";
 import RichLayoutEditor from "@/components/RichLayoutEditor";
 import InstructionInput from "@/components/InstructionInput";
+import MoveToSection, {
+  MoveTargetsContext,
+  type MoveTargets,
+} from "@/components/MoveToSection";
 import {
   layoutBoxNumbers,
   splitLayoutGroups,
@@ -54,6 +58,8 @@ type Props = {
     count: number,
     instruction: string
   ) => void;
+  /** The other parts or passages a card (its question keys, completion group) can move to. */
+  moveTargets: (keys: string[], group: number | null) => MoveTargets;
   labelingMedia?: ReactNode;
   /** Types the picker offers (Listening or Reading). */
   types?: readonly MockQuestionType[];
@@ -77,6 +83,7 @@ export default function ListeningLayoutBuilder({
   onChange,
   onChangeType,
   onReorder,
+  moveTargets,
   questions,
   existingQuestionCount,
   onCreateQuestions,
@@ -220,9 +227,11 @@ export default function ListeningLayoutBuilder({
                   ))}
                 </AdminSelect>
               )}
+              <div className="ml-auto" />
+              <MoveToSection />
               <button
                 type="button"
-                className="ml-auto rounded p-1.5 hover:bg-red-50"
+                className="rounded p-1.5 hover:bg-red-50"
                 aria-label="Remove this group"
                 onClick={() => {
                   if (
@@ -283,6 +292,28 @@ export default function ListeningLayoutBuilder({
     }),
   ].sort((a, b) => a.order - b.order);
 
+  // Each card's "Move to…" menu; a moved completion group takes its editor id with it.
+  const movable = blocks.map(block => {
+    const targets = moveTargets(block.keys, block.group);
+    return {
+      id: block.id,
+      fixed: block.fixed,
+      node: (
+        <MoveTargetsContext.Provider
+          value={{
+            options: targets.options,
+            move: index => {
+              if (block.group !== null) groupIds.current.splice(block.group, 1);
+              targets.move(index);
+            },
+          }}
+        >
+          {block.node}
+        </MoveTargetsContext.Provider>
+      ),
+    };
+  });
+
   const moveBlock = (from: number, to: number) => {
     const next = moveTo(blocks, from, to);
     const order = next.flatMap(block =>
@@ -307,7 +338,7 @@ export default function ListeningLayoutBuilder({
       <SortableList
         className="space-y-4"
         label="question group"
-        items={blocks}
+        items={movable}
         onMove={moveBlock}
       />
 
