@@ -11,7 +11,12 @@ import {
 } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { TableKit } from "@tiptap/extension-table";
+import TextAlign from "@tiptap/extension-text-align";
 import {
+  AlignCenter,
+  AlignJustify,
+  AlignLeft,
+  AlignRight,
   Bold,
   Columns3,
   Heading2,
@@ -35,6 +40,7 @@ import {
   layoutBoxNumbers,
   legacyLayoutToHtml,
 } from "@/lib/listeningLayout";
+import { blockLeadingSpace } from "@/lib/noLeadingSpace";
 
 type QuestionOption = { number: number; label: string };
 
@@ -100,6 +106,13 @@ const Image = Node.create({
 const toHtml = (value: string) =>
   !value || isHtmlLayout(value) ? value : legacyLayoutToHtml(value);
 
+const ALIGNMENTS = [
+  { value: "left", label: "Align left", Icon: AlignLeft },
+  { value: "center", label: "Align center", Icon: AlignCenter },
+  { value: "right", label: "Align right", Icon: AlignRight },
+  { value: "justify", label: "Justify", Icon: AlignJustify },
+] as const;
+
 function ToolButton({
   label,
   active,
@@ -163,6 +176,10 @@ function Toolbar({
       canIndent: current.can().sinkListItem("listItem"),
       table: current.isActive("table"),
       header: current.isActive("tableHeader"),
+      // Left is the default, so it is stored as no alignment at all.
+      align:
+        ALIGNMENTS.find(({ value }) => current.isActive({ textAlign: value }))
+          ?.value ?? "left",
     }),
   });
   const chain = () => editor.chain().focus();
@@ -238,6 +255,21 @@ function Toolbar({
           </ToolButton>
         </>
       )}
+      <span className="mx-1 h-5 w-px bg-[var(--admin-border)]" />
+      {ALIGNMENTS.map(({ value, label, Icon }) => (
+        <ToolButton
+          key={value}
+          label={label}
+          active={state.align === value}
+          onClick={() =>
+            value === "left"
+              ? chain().unsetTextAlign().run()
+              : chain().setTextAlign(value).run()
+          }
+        >
+          <Icon className="h-4 w-4" />
+        </ToolButton>
+      ))}
       <span className="mx-1 h-5 w-px bg-[var(--admin-border)]" />
       <ToolButton
         label="Insert table"
@@ -375,11 +407,13 @@ export default function RichLayoutEditor({
         link: false,
       }),
       TableKit.configure({ table: { resizable: false } }),
+      TextAlign.configure({ types: ["heading", "paragraph"] }),
       AnswerBox,
       Image,
     ],
     content: toHtml(value),
     editorProps: {
+      handleTextInput: blockLeadingSpace,
       attributes: {
         class: cn("rich-layout px-4 py-3 outline-none", minHeightClass),
       },

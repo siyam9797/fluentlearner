@@ -11,6 +11,7 @@ import StarterKit from "@tiptap/starter-kit";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { Bold } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { blockLeadingSpace } from "@/lib/noLeadingSpace";
 
 /*
  * Instructions are stored as plain text with **bold** runs, e.g.
@@ -53,7 +54,7 @@ function toText(doc: PmNode) {
     });
     lines.push(line);
   });
-  return lines.join("\n").replace(/\n+$/, "");
+  return lines.join("\n").trimStart().replace(/\n+$/, "");
 }
 
 function BoldButton({ editor }: { editor: Editor }) {
@@ -114,6 +115,7 @@ export default function InstructionInput({
     ],
     content: toHtml(value),
     editorProps: {
+      handleTextInput: blockLeadingSpace,
       attributes: {
         class:
           "min-h-[64px] px-3 py-2.5 text-sm leading-6 text-[var(--admin-heading)] outline-none [&_p]:min-h-6 [&_strong]:font-bold",

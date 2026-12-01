@@ -4,6 +4,12 @@ import { Fragment, type ReactNode } from "react";
 const safeImageSrc = (src: string | null) =>
   src && /^(https?:\/\/|\/(?!\/))/i.test(src) ? src : null;
 
+/** The only style kept from the editor: a paragraph's or heading's alignment. */
+const alignment = ({ style: { textAlign } }: HTMLElement) =>
+  textAlign === "center" || textAlign === "right" || textAlign === "justify"
+    ? ({ textAlign } as const)
+    : undefined;
+
 /**
  * Rebuilds admin-written rich-text HTML as React from an allow-list of tags, so the
  * content can't inject markup. `renderText` turns each text run into nodes (e.g. to make
@@ -38,13 +44,25 @@ export function renderRichHtml(
       const children = renderNodes(element.childNodes, key);
       switch (tag) {
         case "p":
-          return <p key={key}>{children}</p>;
+          return (
+            <p key={key} style={alignment(element)}>
+              {children}
+            </p>
+          );
         case "h1":
         case "h2":
-          return <h2 key={key}>{children}</h2>;
+          return (
+            <h2 key={key} style={alignment(element)}>
+              {children}
+            </h2>
+          );
         case "h3":
         case "h4":
-          return <h3 key={key}>{children}</h3>;
+          return (
+            <h3 key={key} style={alignment(element)}>
+              {children}
+            </h3>
+          );
         case "strong":
         case "b":
           return <strong key={key}>{children}</strong>;

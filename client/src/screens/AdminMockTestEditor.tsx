@@ -80,6 +80,7 @@ import {
 } from "@/lib/listeningLayout";
 import RichLayoutEditor from "@/components/RichLayoutEditor";
 import InstructionInput from "@/components/InstructionInput";
+import { trimLeadingSpace } from "@/lib/noLeadingSpace";
 import { Switch } from "@/components/ui/switch";
 
 type QuestionDraft = {
@@ -3138,7 +3139,7 @@ export default function AdminMockTestEditor() {
             (content, number) =>
               content.replace(
                 new RegExp(
-                  `(<p>)?(<span data-answer-box(="")?>)?\\[\\[${number}\\]\\](</span>)?(</p>)?`,
+                  `(<p( style="[^"]*")?>)?(<span data-answer-box(="")?>)?\\[\\[${number}\\]\\](</span>)?(</p>)?`,
                   "g"
                 ),
                 ""
@@ -3545,7 +3546,10 @@ export default function AdminMockTestEditor() {
   };
 
   return (
-    <div className="admin-standard-page mx-auto min-h-screen w-full max-w-[1100px] px-6 py-10 sm:px-10 lg:px-12 lg:py-12">
+    <div
+      className="admin-standard-page mx-auto min-h-screen w-full max-w-[1100px] px-6 py-10 sm:px-10 lg:px-12 lg:py-12"
+      onChangeCapture={trimLeadingSpace}
+    >
       {header}
 
       <div className="space-y-6">
