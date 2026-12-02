@@ -23,6 +23,7 @@ import HvLayout, { HvPageHeader } from "@/components/home-v2/HvLayout";
 import { DecorSquare, HvButton, Reveal } from "@/components/home-v2/primitives";
 import { CATEGORY_LABELS } from "@/components/home-v2/data";
 import { V2 } from "@/components/home-v2/routes";
+import { pricingAt, useNow } from "@/components/home-v2/pricing";
 import { useV2Content } from "@/components/home-v2/useV2Content";
 import { purchaseEventId } from "@shared/meta";
 import { usePublicData } from "@/contexts/PublicDataContext";
@@ -159,10 +160,11 @@ export default function V2Enroll() {
   const [redirecting, setRedirecting] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const course = useMemo(
-    () => courses.find(item => item.id === courseId) ?? null,
-    [courses, courseId]
-  );
+  const now = useNow(courses.map(item => item.offerEndsAt));
+  const course = useMemo(() => {
+    const found = courses.find(item => item.id === courseId);
+    return found ? { ...found, ...pricingAt(found, now) } : null;
+  }, [courses, courseId, now]);
   const courseTitle = course?.name ?? "";
   const amount = priceAmount(course?.price);
   const bkashReady = available?.bkash ?? false;
@@ -612,11 +614,11 @@ export default function V2Enroll() {
                               </span>
                               <span className="text-right">
                                 <span className="block text-xl font-semibold">
-                                  {item.price || "Contact us"}
+                                  {pricingAt(item, now).price || "Contact us"}
                                 </span>
-                                {item.originalPrice && (
+                                {pricingAt(item, now).originalPrice && (
                                   <span className="block text-sm text-ink/70 line-through">
-                                    {item.originalPrice}
+                                    {pricingAt(item, now).originalPrice}
                                   </span>
                                 )}
                               </span>

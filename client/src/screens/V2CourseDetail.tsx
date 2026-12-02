@@ -3,6 +3,7 @@ import { BookOpen, CalendarClock, Check, Clock, Users } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { useLocation } from "@/lib/router";
 import { useV2Content } from "@/components/home-v2/useV2Content";
+import { pricingAt, useNow } from "@/components/home-v2/pricing";
 import HvOfferCountdown from "@/components/home-v2/HvOfferCountdown";
 import HvLayout, { HvPageHeader } from "@/components/home-v2/HvLayout";
 import HvAccordion from "@/components/home-v2/HvAccordion";
@@ -74,6 +75,7 @@ export default function V2CourseDetail() {
       ? initialCourse
       : null;
   const course = query.isSuccess ? query.data : prefetchedCourse;
+  const now = useNow([course?.offerEndsAt]);
 
   if (!course && (query.isPending || query.isFetching)) {
     return (
@@ -298,11 +300,11 @@ export default function V2CourseDetail() {
               <p className="text-sm text-white">{t("v2_course_fee_label")}</p>
               <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <span className="text-[44px] font-semibold leading-none">
-                  {course.price || t("v2_course_no_price")}
+                  {pricingAt(course, now).price || t("v2_course_no_price")}
                 </span>
-                {course.originalPrice && (
+                {pricingAt(course, now).originalPrice && (
                   <span className="text-lg text-white/90 line-through">
-                    {course.originalPrice}
+                    {pricingAt(course, now).originalPrice}
                   </span>
                 )}
               </div>

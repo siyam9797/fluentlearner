@@ -80,7 +80,9 @@ function readAccountTag(notes: string | null) {
 }
 
 /** "৳8,500" → "8500". Returns null when the course has no usable price. */
-export function coursePriceAmount(price: string | null | undefined): string | null {
+export function coursePriceAmount(
+  price: string | null | undefined
+): string | null {
   const digits = (price ?? "").replace(/,/g, "").match(/\d+(\.\d{1,2})?/);
   if (!digits) return null;
   const amount = Number(digits[0]);
@@ -110,7 +112,14 @@ async function prepareCheckout(input: CheckoutInput, method: string) {
     .limit(1);
   if (!course || !course.isActive)
     throw new Error("This course is not open for enrollment.");
-  const amount = coursePriceAmount(course.price);
+  // The offer price applies only while the offer runs; with no end time set, the original price does.
+  const offerRunning =
+    !!course.price &&
+    course.offerEndsAt !== null &&
+    course.offerEndsAt.getTime() > Date.now();
+  const amount = coursePriceAmount(
+    offerRunning ? course.price : course.originalPrice || course.price
+  );
   if (!amount)
     throw new Error(
       "This course has no online price yet. Please contact us to enroll."

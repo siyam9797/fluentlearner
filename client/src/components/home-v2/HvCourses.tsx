@@ -5,6 +5,7 @@ import { ArrowButton, DecorSquare, HvButton, Reveal } from "./primitives";
 import { useCourseCards } from "./hooks";
 import { V2 } from "./routes";
 import { useV2Content } from "./useV2Content";
+import { pricingAt, useNow } from "./pricing";
 import HvOfferCountdown from "./HvOfferCountdown";
 import type { CourseCard } from "./data";
 import { responsiveImage } from "@/lib/image";
@@ -25,6 +26,8 @@ export function CourseItem({
   const { t } = useV2Content();
   const href = course.id > 0 ? V2.course(course.slug || course.id) : V2.courses;
   const [imageFailed, setImageFailed] = useState(false);
+  const now = useNow([course.offerEndsAt]);
+  const shown = pricingAt(course, now);
   return (
     <Link
       href={href}
@@ -85,16 +88,16 @@ export function CourseItem({
             label={t("v2_course_offer_label")}
             compact
           />
-          {(course.price || course.duration) && (
+          {(shown.price || course.duration) && (
             <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink/70">
-              {course.price && (
+              {shown.price && (
                 <span className="inline-flex items-baseline gap-2">
                   <span className="text-base font-semibold text-ink">
-                    {course.price}
+                    {shown.price}
                   </span>
-                  {course.originalPrice && (
-                    <s aria-label={`Was ${course.originalPrice}`}>
-                      {course.originalPrice}
+                  {shown.originalPrice && (
+                    <s aria-label={`Was ${shown.originalPrice}`}>
+                      {shown.originalPrice}
                     </s>
                   )}
                 </span>

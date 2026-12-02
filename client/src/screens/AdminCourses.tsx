@@ -1035,18 +1035,9 @@ export default function AdminCourses({
                         {activeTab === "pricing" && (
                           <div className="space-y-6">
                             <div className="grid gap-4 sm:grid-cols-3">
-                              <Field label="Price">
-                                <Input
-                                  value={editingCourse.price}
-                                  onChange={e =>
-                                    patchCourse({ price: e.target.value })
-                                  }
-                                  placeholder="৳8,500"
-                                />
-                              </Field>
                               <Field
                                 label="Original price"
-                                hint="Shown crossed out."
+                                hint="Crossed out during the offer; the price after it ends."
                               >
                                 <Input
                                   value={editingCourse.originalPrice}
@@ -1058,26 +1049,38 @@ export default function AdminCourses({
                                   placeholder="৳12,000"
                                 />
                               </Field>
-                              <Field label="Duration">
+                              <Field
+                                label="Offer price"
+                                hint="Shown only while the offer runs. Needs an end time."
+                              >
                                 <Input
-                                  value={editingCourse.duration}
+                                  value={editingCourse.price}
                                   onChange={e =>
-                                    patchCourse({ duration: e.target.value })
+                                    patchCourse({ price: e.target.value })
                                   }
-                                  placeholder="2 months"
+                                  placeholder="৳8,500"
+                                />
+                              </Field>
+                              <Field
+                                label="Offer ends"
+                                hint="The course page counts down to this. When it ends, the original price is shown."
+                              >
+                                <Input
+                                  type="datetime-local"
+                                  value={editingCourse.offerEndsAt}
+                                  onChange={e =>
+                                    patchCourse({ offerEndsAt: e.target.value })
+                                  }
                                 />
                               </Field>
                             </div>
-                            <Field
-                              label="Offer ends"
-                              hint="The course page counts down to this. Leave empty for no countdown. Prices don't change by themselves when it ends."
-                            >
+                            <Field label="Duration">
                               <Input
-                                type="datetime-local"
-                                value={editingCourse.offerEndsAt}
+                                value={editingCourse.duration}
                                 onChange={e =>
-                                  patchCourse({ offerEndsAt: e.target.value })
+                                  patchCourse({ duration: e.target.value })
                                 }
+                                placeholder="2 months"
                                 className="max-w-xs"
                               />
                             </Field>
@@ -1580,7 +1583,7 @@ export default function AdminCourses({
                       </div>
                       <div className="grid gap-4 sm:grid-cols-2">
                         <div>
-                          <Label>Price</Label>
+                          <Label>Offer price</Label>
                           <Input
                             value={editingCourse.price}
                             onChange={e =>
