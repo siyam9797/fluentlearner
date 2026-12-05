@@ -27,6 +27,7 @@ import {
 } from "./db";
 import { storagePut, storagePutNamed } from "./storage";
 import * as mock from "./mockDb";
+import { createImageLocalizer } from "./embeddedImages";
 import {
   APP_ROLES,
   canChangeEmailOf,
@@ -180,8 +181,17 @@ export const mockTestsRouter = router({
         })
     )
     .mutation(async ({ input }) => {
-      const id = await mock.saveTestTree(input.id, input.test, input.sections);
-      return { id };
+      // Pasted images are copied to our uploads before the HTML is stored.
+      const images = createImageLocalizer();
+      const sections = [];
+      for (const section of input.sections)
+        sections.push({
+          ...section,
+          content: await images.localize(section.content),
+          questionLayout: await images.localize(section.questionLayout),
+        });
+      const id = await mock.saveTestTree(input.id, input.test, sections);
+      return { id, failedImages: images.failedCount() };
     }),
 
   setPublished: adminProcedure

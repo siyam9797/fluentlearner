@@ -2758,8 +2758,13 @@ export default function AdminMockTestEditor() {
   }, [existing, isFetchedAfterMount]);
 
   const save = trpc.mockTests.save.useMutation({
-    onSuccess: ({ id }) => {
+    onSuccess: ({ id, failedImages }) => {
       toast.success("Test saved");
+      if (failedImages)
+        toast.warning(
+          `${failedImages} pasted ${failedImages === 1 ? "image" : "images"} couldn't be copied to our server. Add ${failedImages === 1 ? "it" : "them"} with the image button instead.`,
+          { duration: 10_000 }
+        );
       utils.mockTests.list.invalidate();
       utils.mockTests.get.invalidate({ id });
       utils.mockTestSets.list.invalidate();

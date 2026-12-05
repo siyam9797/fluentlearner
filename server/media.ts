@@ -162,6 +162,21 @@ async function usedMediaUrls() {
     db.select({ audioUrl: mockQuestions.audioUrl }).from(mockQuestions),
   ]);
   rows.flat().forEach(row => Object.values(row).forEach(add));
+  // Pictures placed inside passages, tasks and question layouts count as in use too.
+  const richText = await db
+    .select({
+      content: mockSections.content,
+      questionLayout: mockSections.questionLayout,
+    })
+    .from(mockSections);
+  const prefix = ENV.publicUploadUrl.replace(/\/$/, "");
+  richText
+    .flatMap(row => [row.content, row.questionLayout])
+    .forEach(text => {
+      // The quote is escaped (\") inside a question layout's JSON.
+      for (const [, src] of (text ?? "").matchAll(/src=\\?"([^"\\]+)/g))
+        if (src?.startsWith(`${prefix}/`)) add(src);
+    });
   // The default branding files back the site's logos and favicon; keep them from being deleted.
   BRANDING_FILES.forEach(name =>
     used.add(publicUrl(path.join("branding", name)))
