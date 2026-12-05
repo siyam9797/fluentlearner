@@ -81,12 +81,15 @@ import SortableList, { DragHandle, moveTo } from "@/components/SortableList";
 import {
   isHtmlLayout,
   joinLayoutGroups,
+  splitLayoutGroups,
   layoutBoxNumbers,
   legacyLayoutToHtml,
   type LayoutGroup,
 } from "@/lib/listeningLayout";
 import RichLayoutEditor from "@/components/RichLayoutEditor";
 import InstructionInput from "@/components/InstructionInput";
+import PasteQuestions from "@/components/PasteQuestions";
+import type { PastedGroup } from "@/lib/pasteQuestions";
 import { trimLeadingSpace } from "@/lib/noLeadingSpace";
 import { Switch } from "@/components/ui/switch";
 
@@ -3460,139 +3463,198 @@ export default function AdminMockTestEditor() {
         },
       };
     };
-    return (
-      <ListeningLayoutBuilder
-        moveTargets={moveTargets}
-        types={builderTypes}
-        typeInstructions={typeInstructions}
-        onChangeType={(groups, keys, type) =>
-          setSections(prev => {
-            const index = prev.findIndex(item => item.key === section.key);
-            if (index < 0) return prev;
-            // A type without a word list drops it, with the letters that pointed into it.
-            const retyped = prev.map((item, i) =>
-              i === index
-                ? {
-                    ...item,
-                    questions: item.questions.map(question =>
-                      keys.includes(question.key)
-                        ? {
-                            ...question,
-                            type,
-                            ...(!hasOptionBox(type) &&
-                              question.options.length && {
-                                options: [],
-                                answers: [],
-                              }),
-                          }
-                        : question
-                    ),
-                  }
-                : item
+    /** Adds pasted groups, in order, after the questions already here. */
+    const addPasted = (pasted: PastedGroup[]) =>
+      setSections(prev => {
+        const index = prev.findIndex(item => item.key === section.key);
+        if (index < 0) return prev;
+        return pasted.reduce((sections, group) => {
+          const current = sections[index];
+          if ("questions" in group) {
+            const added = group.questions.map((question, i) =>
+              newQuestion(group.type, {
+                prompt: question.prompt,
+                options: [...question.options],
+                instruction: i === 0 ? group.instruction : "",
+              })
             );
-            return syncLayoutGroups(retyped, index, groups, type);
-          })
-        }
-        onReorder={(groups, keys) => {
-          const questions = keys.flatMap(
-            key => section.questions.find(item => item.key === key) ?? []
-          );
-          // Empty groups have no keys; every question must still be there.
-          if (questions.length !== section.questions.length) return;
-          // Two sets of one type would merge if the lower one had no instructions of its own.
-          const merges = questions.some((question, index) => {
-            const previous = questions[index - 1];
-            return (
-              previous?.type === question.type &&
-              !question.instruction.trim() &&
-              !isCompletionType(question.type) &&
-              (isGroupedType(question.type) ||
-                !!FIXED_CHOICES[question.type] ||
-                !!choiceSelectionCount(question.type)) &&
-              section.questions.indexOf(previous) !==
-                section.questions.indexOf(question) - 1
-            );
-          });
-          if (merges) {
-            toast.error(
-              "Add instructions to both sets of this type first, so they stay separate."
-            );
-            return;
-          }
-          setSections(prev =>
-            renumberLayouts(
-              prev,
-              prev.map(item =>
-                item.key === section.key
-                  ? {
-                      ...item,
-                      questions,
-                      questionLayout: joinLayoutGroups(groups),
-                    }
+            return renumberLayouts(
+              sections,
+              sections.map((item, i) =>
+                i === index
+                  ? { ...item, questions: [...item.questions, ...added] }
                   : item
               )
-            )
+            );
+          }
+          const byNumber = new Map(
+            current.questions.map((question, questionIndex) => [
+              questionStartNumber(sections, index, questionIndex),
+              question,
+            ])
           );
-        }}
-        maxQuestions={maxQuestions}
-        sectionWord={module === "reading" ? "passage" : "part"}
-        value={section.questionLayout}
-        onChange={groups =>
-          setSections(prev => {
-            const index = prev.findIndex(item => item.key === section.key);
-            return index < 0
-              ? prev
-              : syncLayoutGroups(
-                  prev,
-                  index,
-                  groups,
-                  builderTypes.find(isCompletionType) ?? "note_completion"
-                );
-          })
-        }
-        questions={section.questions.map((question, questionIndex) => ({
-          key: question.key,
-          type: question.type,
-          number: questionStartNumber(sections, sIndex, questionIndex),
-          instruction: question.instruction,
-          editor: questionEditors[questionIndex],
-          answerKey: answerKey[questionIndex],
-        }))}
-        existingQuestionCount={section.questions.reduce(
-          (total, question) =>
-            total + Math.max(1, choiceSelectionCount(question.type)),
-          0
-        )}
-        onCreateQuestions={(type, count, instruction) =>
-          // Later passages renumber, so their answer boxes move with them.
-          updateQuestions(section.key, [
-            ...section.questions,
-            ...Array.from({ length: count }, (_, index) =>
-              newQuestion(type, {
-                // Reading diagrams take written answers, not letters.
-                ...(module === "reading" &&
-                  type === "diagram_labeling" && { options: [] }),
-                ...(LETTER_ONLY_TYPES.includes(type) && {
-                  // Paragraphs A–G is the usual Matching Information passage.
-                  options: mapLetters(type === "matching_information" ? 7 : 9),
-                }),
-                instruction: index === 0 ? instruction : "",
-              })
-            ),
-          ])
-        }
-        // Reading diagrams take their image inside the group, next to the answers.
-        labelingMedia={
-          module === "reading" ? undefined : (
-            <MediaInput
-              label="Map / plan / diagram image (optional)"
-              accept="image"
-              value={section.imageUrl}
-              onChange={url => updateSection(section.key, { imageUrl: url })}
-            />
-          )
-        }
-      />
+          // An existing group keeps its instruction, which lives on its first question.
+          const existing = splitLayoutGroups(current.questionLayout).map(
+            item => ({
+              ...item,
+              instruction:
+                byNumber.get(layoutBoxNumbers(item.html)[0])?.instruction ||
+                item.instruction,
+            })
+          );
+          const { type, instruction, html } = group;
+          return syncLayoutGroups(
+            sections,
+            index,
+            [...existing, { type, instruction, html }],
+            type
+          );
+        }, prev);
+      });
+    return (
+      <div className="space-y-4">
+        <PasteQuestions
+          remaining={Math.max(
+            0,
+            maxQuestions - questionTotal(section.questions)
+          )}
+          onAdd={addPasted}
+        />
+        <ListeningLayoutBuilder
+          moveTargets={moveTargets}
+          types={builderTypes}
+          typeInstructions={typeInstructions}
+          onChangeType={(groups, keys, type) =>
+            setSections(prev => {
+              const index = prev.findIndex(item => item.key === section.key);
+              if (index < 0) return prev;
+              // A type without a word list drops it, with the letters that pointed into it.
+              const retyped = prev.map((item, i) =>
+                i === index
+                  ? {
+                      ...item,
+                      questions: item.questions.map(question =>
+                        keys.includes(question.key)
+                          ? {
+                              ...question,
+                              type,
+                              ...(!hasOptionBox(type) &&
+                                question.options.length && {
+                                  options: [],
+                                  answers: [],
+                                }),
+                            }
+                          : question
+                      ),
+                    }
+                  : item
+              );
+              return syncLayoutGroups(retyped, index, groups, type);
+            })
+          }
+          onReorder={(groups, keys) => {
+            const questions = keys.flatMap(
+              key => section.questions.find(item => item.key === key) ?? []
+            );
+            // Empty groups have no keys; every question must still be there.
+            if (questions.length !== section.questions.length) return;
+            // Two sets of one type would merge if the lower one had no instructions of its own.
+            const merges = questions.some((question, index) => {
+              const previous = questions[index - 1];
+              return (
+                previous?.type === question.type &&
+                !question.instruction.trim() &&
+                !isCompletionType(question.type) &&
+                (isGroupedType(question.type) ||
+                  !!FIXED_CHOICES[question.type] ||
+                  !!choiceSelectionCount(question.type)) &&
+                section.questions.indexOf(previous) !==
+                  section.questions.indexOf(question) - 1
+              );
+            });
+            if (merges) {
+              toast.error(
+                "Add instructions to both sets of this type first, so they stay separate."
+              );
+              return;
+            }
+            setSections(prev =>
+              renumberLayouts(
+                prev,
+                prev.map(item =>
+                  item.key === section.key
+                    ? {
+                        ...item,
+                        questions,
+                        questionLayout: joinLayoutGroups(groups),
+                      }
+                    : item
+                )
+              )
+            );
+          }}
+          maxQuestions={maxQuestions}
+          sectionWord={module === "reading" ? "passage" : "part"}
+          value={section.questionLayout}
+          onChange={groups =>
+            setSections(prev => {
+              const index = prev.findIndex(item => item.key === section.key);
+              return index < 0
+                ? prev
+                : syncLayoutGroups(
+                    prev,
+                    index,
+                    groups,
+                    builderTypes.find(isCompletionType) ?? "note_completion"
+                  );
+            })
+          }
+          questions={section.questions.map((question, questionIndex) => ({
+            key: question.key,
+            type: question.type,
+            number: questionStartNumber(sections, sIndex, questionIndex),
+            instruction: question.instruction,
+            editor: questionEditors[questionIndex],
+            answerKey: answerKey[questionIndex],
+          }))}
+          existingQuestionCount={section.questions.reduce(
+            (total, question) =>
+              total + Math.max(1, choiceSelectionCount(question.type)),
+            0
+          )}
+          onCreateQuestions={(type, count, instruction) =>
+            // Later passages renumber, so their answer boxes move with them.
+            updateQuestions(section.key, [
+              ...section.questions,
+              ...Array.from({ length: count }, (_, index) =>
+                newQuestion(type, {
+                  // Reading diagrams take written answers, not letters.
+                  ...(module === "reading" &&
+                    type === "diagram_labeling" && { options: [] }),
+                  ...(LETTER_ONLY_TYPES.includes(type) && {
+                    // Paragraphs A–G is the usual Matching Information passage.
+                    options: mapLetters(
+                      type === "matching_information" ? 7 : 9
+                    ),
+                  }),
+                  instruction: index === 0 ? instruction : "",
+                })
+              ),
+            ])
+          }
+          // Reading diagrams take their image inside the group, next to the answers.
+          labelingMedia={
+            module === "reading" ? undefined : (
+              <MediaInput
+                label="Map / plan / diagram image (optional)"
+                accept="image"
+                value={section.imageUrl}
+                onChange={url => updateSection(section.key, { imageUrl: url })}
+              />
+            )
+          }
+        />
+      </div>
     );
   };
 

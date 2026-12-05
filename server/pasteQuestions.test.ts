@@ -1,0 +1,179 @@
+import { describe, expect, it } from "vitest";
+import { parsePastedQuestions } from "../client/src/lib/pasteQuestions";
+
+const sample = `Complete the notes below.
+
+Write ONE WORD AND/OR A NUMBER for each answer.
+
+Children’s Engineering Workshops
+
+Tiny Engineers (ages 4-5)
+
+Activities
+
+Create a cover for an 1 
+ so they can drop it from a height without breaking it.
+Take part in a competition to build the tallest 2 
+.
+Make a 3 
+ powered by a balloon.
+Junior Engineers (ages 6-8)
+
+Activities:
+
+Build model cars, trucks and 4 
+ and learn how to program them so they can move.
+Take part in a competition to build the longest 5 
+ using card and wood.
+Create a short 6 
+ with special software.
+Build, 7 
+ and program a humanoid robot.
+Cost for a five-week block: £50
+
+Held on 8 
+ from 10 am to 11 am
+
+Location
+
+Building 10A, 9 
+ Industrial Estate, Grasford
+
+Plenty of 10 
+ is available.`;
+
+describe("pasted questions", () => {
+  it("reads a whole Listening part", () => {
+    const result = parsePastedQuestions(sample);
+    if (!("groups" in result)) throw new Error(result.error);
+    expect(result.count).toBe(10);
+    const [group] = result.groups;
+    expect(group.type).toBe("note_completion");
+    expect(group.instruction).toBe(
+      "Complete the notes below.\n\nWrite **ONE WORD AND/OR A NUMBER** for each answer."
+    );
+    const box = "<span data-answer-box>[[0]]</span>";
+    expect(group.html).toContain("<h3>Children’s Engineering Workshops</h3>");
+    expect(group.html).toContain(`the tallest ${box}.</p>`);
+    expect(group.html).toContain(`<p>Held on ${box} from 10 am to 11 am</p>`);
+    expect(group.html).toContain(
+      `<p>Building 10A, ${box} Industrial Estate, Grasford</p>`
+    );
+    expect(group.html).toContain("<p>Cost for a five-week block: £50</p>");
+  });
+
+  it("splits several groups and refuses types it can't read", () => {
+    const two = parsePastedQuestions(
+      "Questions 1-1\nComplete the form below.\nName: 1\n\nQuestions 2\nComplete the sentences below.\nIt is 2\n."
+    );
+    expect("groups" in two && two.groups.map(g => g.count)).toEqual([1, 1]);
+    expect(
+      parsePastedQuestions("Choose the correct letter, A, B or C.")
+    ).toHaveProperty("error");
+  });
+
+  it("reads multiple choice and map labelling in one paste", () => {
+    const result = parsePastedQuestions(`Questions 11-14
+Practice this section only
+Choose the correct letter, A, B or C.
+
+11 Stevenson’s was founded in
+A
+
+1923.
+B
+
+1924.
+C
+
+1926.
+12 What does the speaker say about the company premises?
+A
+
+The company has recently moved.
+B
+
+The company has no plans to move.
+C
+
+The company is going to move shortly.
+Questions 13-14
+Practice this section only
+Label the map below.
+
+Write the correct letter, A-J, next to Questions.
+
+Plan of Stevenson’s site
+
+Cambridge IELTS 15 Academic Listening Test 4 - 15 - 20
+
+ 
+A\tB\tC\tD\tE\tF\tG\tH\tI\tJ
+13 coffee room\t\t\t
+14 warehouse\t\t`);
+    if (!("groups" in result)) throw new Error(result.error);
+    expect(result.count).toBe(4);
+    const [choice, map] = result.groups;
+    expect(choice).toMatchObject({
+      type: "one_choice",
+      instruction: "Choose the correct letter, A, B or C.",
+      questions: [
+        {
+          prompt: "Stevenson’s was founded in",
+          options: ["1923.", "1924.", "1926."],
+        },
+        {
+          options: expect.arrayContaining(["The company has recently moved."]),
+        },
+      ],
+    });
+    expect(map.type).toBe("map_labeling");
+    if (!("questions" in map)) throw new Error("expected questions");
+    expect(map.questions.map(q => q.prompt)).toEqual([
+      "coffee room",
+      "warehouse",
+    ]);
+    expect(map.questions[0].options).toHaveLength(10);
+  });
+
+  it("reads Choose TWO and True/False/Not Given", () => {
+    const result = parsePastedQuestions(
+      "Questions 1-2\nChoose TWO letters, A-E.\nWhich TWO things?\nA\n\none\nB\n\ntwo\nC\n\nthree\nQuestions 3-4\nDo the following statements agree with the information?\nTRUE if it agrees\n3 First.\nTRUE\nFALSE\n4 Second."
+    );
+    if (!("groups" in result)) throw new Error(result.error);
+    expect(result.count).toBe(4);
+    expect(result.groups.map(group => group.type)).toEqual([
+      "two_choices",
+      "tfng",
+    ]);
+  });
+
+  it("reads matching, with or without its box of options", () => {
+    const head =
+      "Questions 15-17\nWhat is said about each school?\nChoose THREE answers from the box and write the correct letter, A-D, next to Questions.\n";
+    const items = "15 Hill School\n16 Park School\n17 Lake School";
+    const bare = parsePastedQuestions(head + items);
+    if (!("groups" in bare)) throw new Error(bare.error);
+    expect(bare.groups[0]).toMatchObject({ type: "matching", count: 3 });
+    if (!("questions" in bare.groups[0])) throw new Error("expected questions");
+    expect(bare.groups[0].questions[0]).toEqual({
+      prompt: "Hill School",
+      options: ["", "", "", ""],
+    });
+    const boxed = parsePastedQuestions(
+      `${head}A\n\nacting\nB\n\ncycling\nC\n\nmusic\nD\n\nart\n${items}`
+    );
+    expect(boxed).toMatchObject({
+      count: 3,
+      groups: [
+        {
+          questions: [
+            { options: ["acting", "cycling", "music", "art"] },
+            {},
+            {},
+          ],
+        },
+      ],
+    });
+  });
+});

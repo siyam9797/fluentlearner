@@ -1,0 +1,395 @@
+/**
+ * Turns a copied Listening part or Reading question set (plain text) into completion groups.
+ * In copied text an answer field shows as its question number ending a line, with the rest
+ * of the sentence on the next line.
+ */
+import { choiceSelectionCount, type MockQuestionType } from "@shared/mock";
+
+export type PastedQuestion = { prompt: string; options: string[] };
+
+/** A completion layout, or a set of questions that have their own fields. */
+export type PastedGroup = {
+  type: MockQuestionType;
+  instruction: string;
+  /** Question numbers the group takes ("Choose TWO" takes two). */
+  count: number;
+} & (
+  | {
+      /** Layout HTML with one [[0]] box per question; the real numbers are given on adding. */
+      html: string;
+    }
+  | { questions: PastedQuestion[] }
+);
+
+export type PasteResult =
+  { groups: PastedGroup[]; count: number } | { error: string };
+
+const TASKS: [RegExp, MockQuestionType][] = [
+  [/^complete the notes\b/i, "note_completion"],
+  [/^complete the form\b/i, "form_completion"],
+  [/^complete the table\b/i, "table_completion"],
+  [/^complete the flow[- ]?chart\b/i, "flow_chart_completion"],
+  [/^complete the summary\b/i, "summary_completion"],
+  [/^complete the sentences\b/i, "sentence_completion"],
+  [/^answer the questions\b/i, "short_answers"],
+];
+
+const RANGE = /^questions?\s+\d+(\s*(-|–|—|and|to)\s*\d+)?\s*:?$/i;
+const INSTRUCTION =
+  /^(write|choose|use)\b.*\b(answers?|words?|numbers?|passage|gaps?)\b/i;
+const UNSUPPORTED =
+  /^(which paragraph|reading passage \d+ has)|^complete\b.*\bfrom the box\b|^choose\b.*\bfrom the box below\b.*\bgaps?\b/i;
+const MATCHING =
+  /^(match\b|look at the following)|\banswers? from the box\b|\bmatch each\b/im;
+/** Lines the source page adds around the questions. */
+const NOISE = /^(practice this section only|drag an option\b.*)$/i;
+const WORD_LIMIT =
+  /(NO MORE THAN [A-Z]+ WORDS?(?: AND\/OR A NUMBER)?|ONE WORD(?: AND\/OR A NUMBER| ONLY)?)/;
+/** A question number ending a line, possibly followed by the dots of a printed gap. */
+const BLANK = /(^|[\s(£$€])(\d{1,2})\s*[._…]*\s*$/;
+const BOX = "<span data-answer-box>[[0]]</span>";
+
+const escapeHtml = (value: string) =>
+  value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+function parseCompletion(lines: string[]): PasteResult {
+  const groups: {
+    type: MockQuestionType;
+    instruction: string;
+    count: number;
+    blocks: string[];
+    titled: boolean;
+  }[] = [];
+  /** The next question number expected, so other numbers in the text stay as text. */
+  let expected: number | null = null;
+
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index];
+    if (!line) continue;
+    if (UNSUPPORTED.test(line)) return unsupported(line);
+    const task = TASKS.find(([pattern]) => pattern.test(line));
+    if (task) {
+      groups.push({
+        type: task[1],
+        instruction: line,
+        count: 0,
+        blocks: [],
+        titled: false,
+      });
+      continue;
+    }
+    const group = groups.at(-1);
+    if (!group)
+      return {
+        error:
+          "Start your selection at the instruction, e.g. “Complete the notes below.”",
+      };
+    if (!group.blocks.length && INSTRUCTION.test(line)) {
+      group.instruction += `\n\n${line.replace(WORD_LIMIT, "**$1**")}`;
+      continue;
+    }
+
+    // Join the pieces a sentence was split into around its answer fields.
+    let rest = line;
+    let html = "";
+    let boxes = 0;
+    for (;;) {
+      const match = BLANK.exec(rest);
+      const number = match ? Number(match[2]) : null;
+      if (
+        !match ||
+        number === null ||
+        (expected !== null && number !== expected)
+      )
+        break;
+      expected = number + 1;
+      boxes += 1;
+      const before = rest.slice(0, match.index + match[1].length);
+      html += `${escapeHtml(before)}${BOX}`;
+      const next = lines[index + 1] ?? "";
+      if (
+        !next ||
+        TASKS.some(([pattern]) => pattern.test(next)) ||
+        RANGE.test(next)
+      ) {
+        rest = "";
+        break;
+      }
+      index += 1;
+      rest = next;
+      if (!/^[.,;:!?)%]/.test(rest)) html += " ";
+    }
+    html += escapeHtml(rest);
+    group.count += boxes;
+    // The first line without a gap is the title of the notes.
+    const isTitle = !group.titled && !group.blocks.length && !boxes;
+    if (isTitle) group.titled = true;
+    group.blocks.push(isTitle ? `<h3>${html}</h3>` : `<p>${html}</p>`);
+  }
+
+  if (!groups.length) return { error: "No questions found in this text." };
+  const empty = groups.find(group => !group.count);
+  if (empty)
+    return {
+      error: `No answer gaps found under “${empty.instruction.split("\n")[0]}”`,
+    };
+  return {
+    groups: groups.map(({ type, instruction, blocks, count }) => ({
+      type,
+      instruction,
+      count,
+      html: blocks.join(""),
+    })),
+    count: groups.reduce((total, group) => total + group.count, 0),
+  };
+}
+
+const unsupported = (line: string): PasteResult => ({
+  error: `This question type can't be pasted yet. Found: “${line}”`,
+});
+
+/** The type of a question set that isn't a completion task, from its instructions. */
+function fieldType(lines: string[]): MockQuestionType | null {
+  const all = lines.join("\n");
+  // A completion task with a word box is not a matching set.
+  if (lines.some(line => /^complete the /i.test(line))) return null;
+  // Before the choices: "Choose THREE answers from the box" is matching.
+  if (MATCHING.test(all)) return "matching";
+  const choose = /^choose (two|three|four|five) (letters|answers)/im.exec(all);
+  if (choose) return `${choose[1].toLowerCase()}_choices` as MockQuestionType;
+  if (/^choose the correct (letter|answer)/im.test(all)) return "one_choice";
+  const label = /^label the (map|plan|diagram)/im.exec(all);
+  if (label) return `${label[1].toLowerCase()}_labeling` as MockQuestionType;
+  if (/^do the following statements agree/im.test(all))
+    return /claims|views|\bYES\b/.test(all) ? "ynng" : "tfng";
+  return null;
+}
+
+const letters = (last: string) =>
+  Array.from({ length: last.charCodeAt(0) - 64 }, (_, index) =>
+    String.fromCharCode(65 + index)
+  );
+
+/** Choice, True/False/Not Given and labelling sets: numbered questions, maybe with options. */
+function parseMatching(all: string[]): PasteResult {
+  // Drag-and-drop pages print each item as: its text, its number, an empty drop slot.
+  const slotted = all.some(line => /^drop answer here$/i.test(line));
+  const lines = all.filter(line => line && !/^drop answer here$/i.test(line));
+  const instruction: string[] = [];
+  const questions: PastedQuestion[] = [];
+  /** The box of options, when the page lets it be copied. */
+  const box: string[] = [];
+  let expected: number | null = null;
+
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index];
+    if (!line) continue;
+    const option = /^([A-J])(?:[.)]\s*(.*))?$/.exec(line);
+    if (option && option[1] === String.fromCharCode(65 + box.length)) {
+      let value = option[2] ?? "";
+      while (!value && index + 1 < lines.length) value = lines[++index];
+      box.push(value);
+      continue;
+    }
+    const start = /^(\d{1,2})(?:[.)]?\s+(.*))?$/.exec(line);
+    if (start && (expected === null || Number(start[1]) === expected)) {
+      expected = Number(start[1]) + 1;
+      let prompt = start[2] ?? "";
+      if (!prompt && slotted) {
+        prompt = lines[index - 1] ?? "";
+        // The first item's name was read before its number showed what it was.
+        if (instruction.at(-1) === prompt) instruction.pop();
+      }
+      while (!prompt && index + 1 < lines.length) prompt = lines[++index];
+      questions.push({ prompt: prompt.replace(/^[•·▪-]\s*/, ""), options: [] });
+      continue;
+    }
+    if (!questions.length && !box.length) instruction.push(line);
+  }
+
+  if (!questions.length)
+    return { error: "No numbered questions found in the matching set." };
+  const range = /\bA\s*(?:-|–|—|to)\s*([B-Z])\b/.exec(instruction.join(" "));
+  // Options that couldn't be copied are left empty, to be typed in the editor.
+  const length = Math.max(
+    box.length,
+    range ? letters(range[1]).length : box.length || 4
+  );
+  const options = Array.from({ length }, (_, index) => box[index] ?? "");
+  questions.forEach(question => (question.options = [...options]));
+  return {
+    groups: [
+      {
+        type: "matching",
+        // Headings of the box and of the list (no closing punctuation) are bold.
+        instruction: instruction
+          .map(line => (slotted && !/[?.:]$/.test(line) ? `**${line}**` : line))
+          .join("\n\n"),
+        questions,
+        count: questions.length,
+      },
+    ],
+    count: questions.length,
+  };
+}
+
+function parseFields(lines: string[], type: MockQuestionType): PasteResult {
+  const span = Math.max(1, choiceSelectionCount(type));
+  const isChoice = type === "one_choice" || span > 1;
+  const isLabel = type.endsWith("_labeling");
+  const instruction: string[] = [];
+  const questions: PastedQuestion[] = [];
+  let expected: number | null = null;
+  /** The last other line: the stem of a "Choose TWO" question printed without a number. */
+  let loose = "";
+  /** Titles printed above the first choice question, e.g. "Minster Park". */
+  const titles: string[] = [];
+
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index];
+    if (!line) continue;
+    if (
+      /^(choose|label|write|do the following|in boxes|NB\b)|^(TRUE|FALSE|YES|NO|NOT GIVEN)\s+if\b/i.test(
+        line
+      ) &&
+      !questions.length
+    ) {
+      instruction.push(line);
+      continue;
+    }
+    const current = questions.at(-1);
+    if (isChoice) {
+      const next = String.fromCharCode(65 + (current?.options.length ?? 0));
+      const option = new RegExp(`^([A-J])(?:[.)]?\\s+(.+))?$`).exec(line);
+      if (option && (option[1] === next || option[1] === "A")) {
+        // A letter on its own line has its text on the next one.
+        let value = option[2] ?? "";
+        while (!value && index + 1 < lines.length) value = lines[++index];
+        if (option[1] === next && current) current.options.push(value);
+        else if (loose) {
+          questions.push({ prompt: loose, options: [value] });
+          loose = "";
+        }
+        continue;
+      }
+    }
+    const start = /^(\d{1,2})(?:[.)]?\s+(.*))?$/.exec(line);
+    if (start && (expected === null || Number(start[1]) === expected)) {
+      expected = Number(start[1]) + span;
+      let prompt = start[2] ?? "";
+      while (!prompt && index + 1 < lines.length) prompt = lines[++index];
+      // "19 20 Which TWO…" prints both of its numbers before the question.
+      for (let extra = 1; extra < span; extra++)
+        prompt = prompt.replace(
+          new RegExp(
+            `^(?:and\\s+|[-–&,]\\s*)?${Number(start[1]) + extra}\\b\\s*`
+          ),
+          ""
+        );
+      if (isChoice && !questions.length)
+        instruction.push(...titles.map(title => `**${title}**`));
+      questions.push({ prompt, options: [] });
+      continue;
+    }
+    if (!questions.length) titles.push(line);
+    loose = line;
+  }
+
+  if (!questions.length)
+    return { error: `No questions found under “${instruction[0] ?? type}”` };
+  if (isChoice && questions.some(question => question.options.length < 2))
+    return { error: "Some questions have no options. Check the copied text." };
+  if (isLabel) {
+    const range = /\bA\s*(?:-|–|—|to)\s*([B-Z])\b/.exec(instruction.join(" "));
+    const options = letters(range?.[1] ?? "I");
+    questions.forEach(question => (question.options = options));
+  }
+  const count = questions.length * span;
+  return {
+    groups: [{ type, instruction: instruction.join("\n\n"), questions, count }],
+    count,
+  };
+}
+
+export function parsePastedQuestions(text: string): PasteResult {
+  // Each "Questions 11-14" heading starts a set, which may be a different type.
+  const sets: string[][] = [[]];
+  for (const raw of text.replace(/\u00a0/g, " ").split(/\r?\n/)) {
+    const line = raw.trim();
+    if (RANGE.test(line)) sets.push([]);
+    else if (!NOISE.test(line)) sets.at(-1)!.push(line);
+  }
+
+  const groups: PastedGroup[] = [];
+  for (const lines of sets) {
+    if (!lines.some(Boolean)) continue;
+    const blocked = lines.find(line => UNSUPPORTED.test(line));
+    if (blocked) return unsupported(blocked);
+    const type = fieldType(lines);
+    const result = !type
+      ? parseCompletion(lines)
+      : type === "matching"
+        ? parseMatching(lines)
+        : parseFields(lines, type);
+    if ("error" in result) return result;
+    groups.push(...result.groups);
+  }
+  if (!groups.length) return { error: "No questions found in this text." };
+  return {
+    groups,
+    count: groups.reduce((total, group) => total + group.count, 0),
+  };
+}
+
+/** The wording the real paper prints in bold: "TWO", "A, B or C", "A-D". */
+const EXAM_BOLD = [
+  /NO MORE THAN [A-Z]+ WORDS?(?: AND\/OR A NUMBER)?/,
+  /ONE WORD(?: AND\/OR A NUMBER| ONLY)/,
+  /\b(?:ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN)\b/,
+  /(?<=\bletters?,? )[A-J](?:\s*[-–—]\s*[A-J]|(?:, [A-J])*,? or [A-J])\b/,
+];
+
+function boldInstructionLine(line: string, bold: Set<string>) {
+  const plain = line.replace(/\*\*/g, "");
+  if (!plain) return plain;
+  if (bold.has(plain)) return `**${plain}**`;
+  // A line the parser already made bold (a heading) stays so.
+  if (/^\*\*[^*]+\*\*$/.test(line)) return line;
+  const patterns = [
+    ...EXAM_BOLD.map(pattern => pattern.source),
+    // Longer phrases first; single letters are left to the rules above.
+    ...Array.from(bold)
+      .filter(phrase => phrase.length > 2)
+      .sort((a, b) => b.length - a.length)
+      .map(
+        phrase =>
+          `(?<!\\w)${phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\w)`
+      ),
+  ];
+  return plain.replace(new RegExp(patterns.join("|"), "g"), "**$&**");
+}
+
+/**
+ * Applies bold to parsed groups: the exam's own wording, plus the phrases that were bold
+ * on the copied page.
+ */
+export function boldPastedGroups(
+  groups: PastedGroup[],
+  phrases: string[] = []
+): PastedGroup[] {
+  const bold = new Set(phrases.map(phrase => phrase.trim()).filter(Boolean));
+  const escaped = new Set(Array.from(bold, escapeHtml));
+  return groups.map(group => ({
+    ...group,
+    instruction: group.instruction
+      .split("\n")
+      .map(line => boldInstructionLine(line, bold))
+      .join("\n"),
+    // In notes, a whole line that was bold on the page (a subheading) stays bold.
+    ...("html" in group && {
+      html: group.html.replace(/<p>([^<]+)<\/p>/g, (block, text: string) =>
+        escaped.has(text.trim()) ? `<p><strong>${text}</strong></p>` : block
+      ),
+    }),
+  }));
+}
