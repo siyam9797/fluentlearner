@@ -176,4 +176,22 @@ A\tB\tC\tD\tE\tF\tG\tH\tI\tJ
       ],
     });
   });
+
+  it("reads Reading's Which section contains…?", () => {
+    const result = parsePastedQuestions(
+      "Questions 14-15\nPractice this section only\nThe passage has seven sections, A-G.\n\nWhich section contains the following information?\n\nNB   You may use any letter more than once.\n\nA\tB\tC\tD\tE\tF\tG\n14 a reference to costs\t\t\n15 an example of success\t\t"
+    );
+    if (!("groups" in result)) throw new Error(result.error);
+    const [group] = result.groups;
+    expect(group.type).toBe("matching_information");
+    expect(group.instruction).toBe(
+      "The passage has seven sections, A-G.\n\nWhich section contains the following information?\n\nNB   You may use any letter more than once."
+    );
+    if (!("questions" in group)) throw new Error("expected questions");
+    expect(group.questions.map(q => q.prompt)).toEqual([
+      "a reference to costs",
+      "an example of success",
+    ]);
+    expect(group.questions[0].options).toEqual([..."ABCDEFG"]);
+  });
 });

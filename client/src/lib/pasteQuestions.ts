@@ -38,7 +38,7 @@ const RANGE = /^questions?\s+\d+(\s*(-|–|—|and|to)\s*\d+)?\s*:?$/i;
 const INSTRUCTION =
   /^(write|choose|use)\b.*\b(answers?|words?|numbers?|passage|gaps?)\b/i;
 const UNSUPPORTED =
-  /^(which paragraph|reading passage \d+ has)|^complete\b.*\bfrom the box\b|^choose\b.*\bfrom the box below\b.*\bgaps?\b/i;
+  /^complete\b.*\bfrom the box\b|^choose\b.*\bfrom the box below\b.*\bgaps?\b/i;
 const MATCHING =
   /^(match\b|look at the following)|\banswers? from the box\b|\bmatch each\b/im;
 /** Lines the source page adds around the questions. */
@@ -153,6 +153,9 @@ function fieldType(lines: string[]): MockQuestionType | null {
   const all = lines.join("\n");
   // A completion task with a word box is not a matching set.
   if (lines.some(line => /^complete the /i.test(line))) return null;
+  // "Which section contains…?": the answers are the passage's paragraph letters.
+  if (/\bwhich (paragraph|section) contains\b/i.test(all))
+    return "matching_information";
   // Before the choices: "Choose THREE answers from the box" is matching.
   if (MATCHING.test(all)) return "matching";
   const choose = /^choose (two|three|four|five) (letters|answers)/im.exec(all);
@@ -236,7 +239,9 @@ function parseMatching(all: string[]): PasteResult {
 function parseFields(lines: string[], type: MockQuestionType): PasteResult {
   const span = Math.max(1, choiceSelectionCount(type));
   const isChoice = type === "one_choice" || span > 1;
-  const isLabel = type.endsWith("_labeling");
+  const isInformation = type === "matching_information";
+  // Questions answered with a letter from a printed row of letters.
+  const isLabel = type.endsWith("_labeling") || isInformation;
   const instruction: string[] = [];
   const questions: PastedQuestion[] = [];
   let expected: number | null = null;
@@ -248,6 +253,11 @@ function parseFields(lines: string[], type: MockQuestionType): PasteResult {
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index];
     if (!line) continue;
+    if (isInformation && !questions.length && !/^\d/.test(line)) {
+      // All of its wording is instruction, apart from the row of letters.
+      if (!/^[A-J](\s+[A-J])+$/.test(line)) instruction.push(line);
+      continue;
+    }
     if (
       /^(choose|label|write|do the following|in boxes|NB\b)|^(TRUE|FALSE|YES|NO|NOT GIVEN)\s+if\b/i.test(
         line
