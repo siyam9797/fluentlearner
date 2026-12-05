@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { parsePastedQuestions } from "../client/src/lib/pasteQuestions";
+import {
+  listPastedGroups,
+  parsePastedQuestions,
+} from "../client/src/lib/pasteQuestions";
 
 const sample = `Complete the notes below.
 
@@ -193,5 +196,20 @@ A\tB\tC\tD\tE\tF\tG\tH\tI\tJ
       "an example of success",
     ]);
     expect(group.questions[0].options).toEqual([..."ABCDEFG"]);
+  });
+
+  it("drops the drag-and-drop placeholders and keeps bullet lists", () => {
+    const result = parsePastedQuestions(
+      "Complete the summary below.\nThe bedrock myth\nSkyscrapers are absent from\n36\nDrop answer here\n. This is not\n37\nDrop answer here\n, said Barr."
+    );
+    if (!("groups" in result)) throw new Error(result.error);
+    expect(result.count).toBe(2);
+    const box = "<span data-answer-box>[[0]]</span>";
+    const [group] = listPastedGroups(result.groups, [
+      "Skyscrapers are absent from 36 Drop answer here. This is not 37 Drop answer here, said Barr.",
+    ]);
+    expect("html" in group && group.html).toBe(
+      `<h3>The bedrock myth</h3><ul><li><p>Skyscrapers are absent from ${box}. This is not ${box}, said Barr.</p></li></ul>`
+    );
   });
 });

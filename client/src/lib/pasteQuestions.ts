@@ -52,7 +52,26 @@ const BOX = "<span data-answer-box>[[0]]</span>";
 const escapeHtml = (value: string) =>
   value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-function parseCompletion(lines: string[]): PasteResult {
+/** Drag-and-drop gaps print "Drop answer here" under the number: put the number back inline. */
+function removeDropSlots(all: string[]) {
+  const lines: string[] = [];
+  all.forEach(line => {
+    if (!/^drop answer here$/i.test(line)) {
+      lines.push(line);
+      return;
+    }
+    // A number on its own line belongs at the end of the sentence before it.
+    if (!/^\d{1,2}$/.test(lines.at(-1) ?? "")) return;
+    const number = lines.pop()!;
+    while (lines.length && !lines.at(-1)) lines.pop();
+    const before = lines.pop() ?? "";
+    lines.push(before ? `${before} ${number}` : number);
+  });
+  return lines;
+}
+
+function parseCompletion(all: string[]): PasteResult {
+  const lines = removeDropSlots(all);
   const groups: {
     type: MockQuestionType;
     instruction: string;
@@ -402,4 +421,35 @@ export function boldPastedGroups(
       ),
     }),
   }));
+}
+
+/** A line's words alone, so a list item matches whatever its gap looked like. */
+const wordsOf = (value: string) =>
+  value
+    .replace(/<span data-answer-box>\[\[0\]\]<\/span>/g, "")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&(amp|lt|gt);/g, "")
+    .replace(/drop answer here/gi, "")
+    .replace(/[^\p{L}]+/gu, "")
+    .toLowerCase();
+
+/** Turns the note lines that were list items on the copied page back into bulleted lists. */
+export function listPastedGroups(
+  groups: PastedGroup[],
+  items: string[] = []
+): PastedGroup[] {
+  const listed = new Set(items.map(wordsOf).filter(Boolean));
+  if (!listed.size) return groups;
+  return groups.map(group =>
+    "html" in group
+      ? {
+          ...group,
+          html: group.html
+            .replace(/<p>.*?<\/p>/g, block =>
+              listed.has(wordsOf(block)) ? `<li>${block}</li>` : block
+            )
+            .replace(/(?:<li>.*?<\/li>)+/g, "<ul>$&</ul>"),
+        }
+      : group
+  );
 }

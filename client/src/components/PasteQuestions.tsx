@@ -4,9 +4,11 @@ import { useState } from "react";
 import { ClipboardPaste } from "lucide-react";
 import {
   boldPastedGroups,
+  listPastedGroups,
   parsePastedQuestions,
   type PastedGroup,
 } from "@/lib/pasteQuestions";
+import { withCopiedLayouts } from "@/lib/copiedLayout";
 import { renderRichHtml } from "@/lib/richHtml";
 import { formatInstruction } from "@/components/InstructionInput";
 import { QUESTION_TYPE_LABELS } from "@shared/mock";
@@ -25,6 +27,15 @@ function boldPhrases(html: string) {
     .filter(phrase => phrase && phrase.length <= 120);
 }
 
+/** The text of each list item in the copied page's formatting. */
+function listItems(html: string) {
+  if (!html) return [];
+  const page = new DOMParser().parseFromString(html, "text/html");
+  return Array.from(page.body.querySelectorAll("li")).map(
+    item => item.textContent ?? ""
+  );
+}
+
 /** Paste a whole copied question set, check the preview, then add it to the part. */
 export default function PasteQuestions({
   remaining,
@@ -37,16 +48,27 @@ export default function PasteQuestions({
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [bold, setBold] = useState<string[]>([]);
+  const [items, setItems] = useState<string[]>([]);
+  /** The copied page's formatting, for tables and lists. */
+  const [page, setPage] = useState<HTMLElement | null>(null);
   const result = text.trim() ? parsePastedQuestions(text) : null;
   const parsed =
     result && "groups" in result
-      ? { ...result, groups: boldPastedGroups(result.groups, bold) }
+      ? {
+          ...result,
+          groups: withCopiedLayouts(
+            listPastedGroups(boldPastedGroups(result.groups, bold), items),
+            page
+          ),
+        }
       : null;
   const tooMany = !!parsed && parsed.count > remaining;
   const close = () => {
     setOpen(false);
     setText("");
     setBold([]);
+    setItems([]);
+    setPage(null);
   };
 
   if (!remaining) return null;
@@ -69,9 +91,16 @@ export default function PasteQuestions({
         value={text}
         onChange={event => setText(event.target.value)}
         // The box keeps plain text; the formatting is read for its bold words.
-        onPaste={event =>
-          setBold(boldPhrases(event.clipboardData.getData("text/html")))
-        }
+        onPaste={event => {
+          const html = event.clipboardData.getData("text/html");
+          setBold(boldPhrases(html));
+          setItems(listItems(html));
+          setPage(
+            html
+              ? new DOMParser().parseFromString(html, "text/html").body
+              : null
+          );
+        }}
         aria-label="Copied questions"
         placeholder="Paste the whole part’s questions here, including their instructions."
         className="w-full rounded-[var(--radius-control)] border border-[var(--admin-border)] bg-transparent px-3 py-2.5 text-sm outline-none focus:border-[var(--admin-primary)]"
