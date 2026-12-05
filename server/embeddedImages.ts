@@ -4,9 +4,13 @@
  */
 import { createHash } from "node:crypto";
 import { lookup } from "node:dns/promises";
+import fs from "node:fs/promises";
 import { BlockList, isIP } from "node:net";
+import path from "node:path";
 import sharp from "sharp";
-import { storagePut } from "./storage";
+import { ENV } from "./_core/env";
+import { optimizeUploadedImage } from "./imageOptimizer";
+import { storagePutNamed } from "./storage";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const TIMEOUT_MS = 15_000;
@@ -83,6 +87,38 @@ function decodeDataUrl(source: string) {
   return buffer;
 }
 
+/** The picture's own file name, without its extension. Inline image data has none. */
+function originalName(source: string) {
+  if (/^data:/i.test(source)) return "";
+  const last = new URL(source).pathname.split("/").pop() ?? "";
+  let name = last;
+  try {
+    name = decodeURIComponent(last);
+  } catch {
+    // A badly encoded link keeps its name as written.
+  }
+  return name
+    .replace(/\.[a-z0-9]{2,5}$/i, "")
+    .replace(/[^a-zA-Z0-9._-]+/g, "-")
+    .replace(/^[-.]+|[-.]+$/g, "")
+    .replace(/^pasted-/i, "")
+    .slice(0, 70);
+}
+
+/** The URL of this exact picture if it is already stored under this name (or name-1, …). */
+async function findStored(base: string, extension: string, data: Buffer) {
+  for (let attempt = 0; attempt < 1000; attempt++) {
+    const name = `${base}${attempt ? `-${attempt}` : ""}.${extension}`;
+    const existing = await fs
+      .readFile(path.resolve(ENV.uploadDir, "images", name))
+      .catch(() => null);
+    if (!existing) return null;
+    if (existing.equals(data))
+      return `${ENV.publicUploadUrl.replace(/\/$/, "")}/images/${name}`;
+  }
+  return null;
+}
+
 async function storeImage(source: string, fetcher: typeof fetch) {
   const buffer = /^data:/i.test(source)
     ? decodeDataUrl(source)
@@ -90,9 +126,21 @@ async function storeImage(source: string, fetcher: typeof fetch) {
   const { format } = await sharp(buffer).metadata();
   const extension = format && EXTENSIONS[format];
   if (!extension) throw new Error("Not a supported image");
-  // Named by content, so the same picture is only ever stored once.
-  const hash = createHash("sha256").update(buffer).digest("hex").slice(0, 16);
-  const { url } = await storagePut(`images/pasted-${hash}.${extension}`, buffer);
+  // Keeps the original name; a picture without one is named by its content.
+  const base = `pasted-${
+    originalName(source) ||
+    createHash("sha256").update(buffer).digest("hex").slice(0, 16)
+  }`;
+  const data = Buffer.from(
+    (await optimizeUploadedImage(buffer, extension)) as Buffer
+  );
+  const existing = await findStored(base, extension, data);
+  if (existing) return existing;
+  const { url } = await storagePutNamed(
+    "images",
+    `${base}.${extension}`,
+    buffer
+  );
   return url;
 }
 

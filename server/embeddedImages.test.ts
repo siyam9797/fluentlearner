@@ -28,10 +28,12 @@ afterAll(async () => {
 // A literal public address, so the test needs no DNS.
 const remote = "https://93.184.216.34/a.png?x=1&amp;y=2";
 const serving = () =>
-  vi.fn(async () => new Response(new Uint8Array(png))) as unknown as typeof fetch;
+  vi.fn(
+    async () => new Response(new Uint8Array(png))
+  ) as unknown as typeof fetch;
 
 describe("pasted images", () => {
-  it("copies outside and inline images into uploads, once each", async () => {
+  it("copies outside and inline images into uploads", async () => {
     const fetcher = serving();
     const images = createImageLocalizer(fetcher);
     const inline = `data:image/png;base64,${png.toString("base64")}`;
@@ -39,10 +41,16 @@ describe("pasted images", () => {
       `<p>Hi</p><img src="${remote}" alt=""><img src="${inline}"><img src="/uploads/images/own.png">`
     );
     const sources = Array.from(html!.matchAll(/src="([^"]*)"/g), m => m[1]!);
-    expect(sources[0]).toMatch(/^\/uploads\/images\/pasted-[0-9a-f]{16}\.png$/);
-    expect(sources[1]).toBe(sources[0]);
+    // The original name is kept; inline data has none, so it is named by content.
+    expect(sources[0]).toBe("/uploads/images/pasted-a.png");
+    expect(sources[1]).toMatch(/^\/uploads\/images\/pasted-[0-9a-f]{16}\.png$/);
     expect(sources[2]).toBe("/uploads/images/own.png");
-    expect(await fs.readdir(path.join(dir, "images"))).toHaveLength(1);
+    // The same picture pasted again is not stored twice.
+    const again = await createImageLocalizer(serving()).localize(
+      `<img src="${remote}">`
+    );
+    expect(again).toBe('<img src="/uploads/images/pasted-a.png">');
+    expect(await fs.readdir(path.join(dir, "images"))).toHaveLength(2);
     expect(fetcher).toHaveBeenCalledTimes(1);
     expect(images.failedCount()).toBe(0);
   });
@@ -52,7 +60,9 @@ describe("pasted images", () => {
     const result = await images.localize(
       JSON.stringify([{ id: 1, html: `<img src="${remote}">` }])
     );
-    expect(JSON.parse(result!)[0].html).toContain('src="/uploads/images/pasted-');
+    expect(JSON.parse(result!)[0].html).toContain(
+      'src="/uploads/images/pasted-'
+    );
   });
 
   it("keeps the link and counts it when an image can't be copied", async () => {
