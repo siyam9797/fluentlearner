@@ -4,9 +4,18 @@
  * /admin/ielts/attempts without an id forwards to /admin/ielts.
  */
 import { useEffect, useMemo, useState } from "react";
-import { Check, Loader2, RotateCcw, Save, Sparkles, X } from "lucide-react";
+import {
+  Check,
+  Loader2,
+  RotateCcw,
+  Save,
+  Sparkles,
+  Trash2,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import AdminPageHeader from "@/components/AdminPageHeader";
+import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { useLocation } from "@/lib/router";
 import { cn } from "@/lib/utils";
@@ -52,6 +61,17 @@ function ResultsRedirect() {
 
 function GradeAttempt({ attemptId }: { attemptId: number }) {
   const utils = trpc.useUtils();
+  const { user } = useAuth();
+  const [, navigate] = useLocation();
+  const remove = trpc.mockTests.deleteAttempt.useMutation({
+    onSuccess: () => {
+      toast.success("Attempt deleted");
+      utils.mockTests.attempts.invalidate();
+      utils.mockTests.list.invalidate();
+      navigate("/admin/ielts");
+    },
+    onError: error => toast.error(error.message),
+  });
   const { data, isLoading } = trpc.mockTests.attempt.useQuery(
     { id: attemptId },
     // Poll while AI marking is running so the suggestion appears on its own.
@@ -136,6 +156,24 @@ function GradeAttempt({ attemptId }: { attemptId: number }) {
           href: `/admin/ielts/${test.module}`,
         }}
       />
+
+      {user?.role === "super_admin" && (
+        <div className="mb-4 flex justify-end">
+          <button
+            type="button"
+            className="admin-button admin-button-secondary inline-flex items-center gap-2"
+            disabled={remove.isPending}
+            onClick={() =>
+              confirm(
+                `Delete ${student?.name ?? "this student"}'s attempt of "${test.title}"?\n\nThe answers, score and feedback are removed for good. This can't be undone.`
+              ) && remove.mutate({ id: attemptId })
+            }
+          >
+            <Trash2 className="h-4 w-4 text-red-500" />
+            Delete attempt
+          </button>
+        </div>
+      )}
 
       <div className="mb-6 grid gap-3 sm:grid-cols-4">
         {[

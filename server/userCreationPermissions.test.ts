@@ -5,7 +5,7 @@ import {
   canCreateUsers,
 } from "@shared/roles";
 import type { TrpcContext } from "./_core/context";
-import { usersRouter } from "./mockRouters";
+import { mockTestsRouter, usersRouter } from "./mockRouters";
 
 const newUser = {
   name: "Test User",
@@ -49,4 +49,18 @@ describe("user creation permissions", () => {
       caller.create({ ...newUser, role: "admin" })
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
+});
+
+describe("deleting attempts", () => {
+  it.each(["admin", "staff", "mentor", "student"])(
+    "%s cannot delete an attempt",
+    async role => {
+      const caller = mockTestsRouter.createCaller({
+        user: { role },
+      } as TrpcContext);
+      await expect(caller.deleteAttempt({ id: 1 })).rejects.toMatchObject({
+        code: "FORBIDDEN",
+      });
+    }
+  );
 });

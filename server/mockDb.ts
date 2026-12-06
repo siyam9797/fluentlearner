@@ -1296,6 +1296,15 @@ export async function listAttempts(filter: {
     .limit(500);
 }
 
+/** Removes one attempt with all its answers. Uploaded recordings stay in the media library. */
+export async function deleteAttempt(attemptId: number) {
+  const database = await db();
+  await database.transaction(async tx => {
+    await tx.delete(mockAnswers).where(eq(mockAnswers.attemptId, attemptId));
+    await tx.delete(mockAttempts).where(eq(mockAttempts.id, attemptId));
+  });
+}
+
 export async function getAttemptForAdmin(attemptId: number) {
   const attempt = await loadAttempt(attemptId);
   if (!attempt)

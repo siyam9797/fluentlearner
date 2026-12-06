@@ -17,6 +17,7 @@ import {
   enrollmentManagerProcedure,
   router,
   studentProcedure,
+  superAdminProcedure,
 } from "./_core/trpc";
 import { hashPassword } from "./_core/password";
 import {
@@ -221,6 +222,14 @@ export const mockTestsRouter = router({
   attempt: adminProcedure
     .input(z.object({ id: z.number().int() }))
     .query(({ input }) => mock.getAttemptForAdmin(input.id)),
+
+  /** Super Admin only: permanently removes an attempt and its answers. */
+  deleteAttempt: superAdminProcedure
+    .input(z.object({ id: z.number().int() }))
+    .mutation(async ({ input }) => {
+      await mock.deleteAttempt(input.id);
+      return { ok: true };
+    }),
 
   grade: adminProcedure
     .input(

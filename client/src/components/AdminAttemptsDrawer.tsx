@@ -5,7 +5,9 @@
  * Opened from the module pages; each attempt opens the grading screen at /admin/ielts/attempts/:id.
  */
 import { useEffect, useState } from "react";
-import { ClipboardCheck, Loader2, X } from "lucide-react";
+import { ClipboardCheck, Loader2, Trash2, X } from "lucide-react";
+import { toast } from "sonner";
+import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { Link } from "@/lib/router";
 import { formatBand, type MockModule } from "@shared/mock";
@@ -40,8 +42,18 @@ export default function AdminAttemptsDrawer({
   initialStatus?: StatusFilter;
   onClose: () => void;
 }) {
+  const { user } = useAuth();
+  const utils = trpc.useUtils();
   const { data: rows = [], isLoading } = trpc.mockTests.attempts.useQuery({
     testId: test?.id,
+  });
+  const remove = trpc.mockTests.deleteAttempt.useMutation({
+    onSuccess: () => {
+      toast.success("Attempt deleted");
+      utils.mockTests.attempts.invalidate();
+      utils.mockTests.list.invalidate();
+    },
+    onError: error => toast.error(error.message),
   });
   const inScope = rows.filter(row => row.test.module === module);
   const toGrade = inScope.filter(row => row.attempt.status === "submitted");
@@ -135,32 +147,53 @@ export default function AdminAttemptsDrawer({
             shown.map(({ attempt, test: attemptTest, student }) => {
               const badge = STATUS[attempt.status];
               return (
-                <Link
+                <div
                   key={attempt.id}
-                  href={`/admin/ielts/attempts/${attempt.id}`}
-                  className="flex items-center gap-3 border-b border-[var(--admin-border)] px-6 py-3.5 transition-colors last:border-0 hover:bg-black/[0.025]"
+                  className="flex items-center border-b border-[var(--admin-border)] last:border-0 hover:bg-black/[0.025]"
                 >
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--admin-card)] text-sm font-semibold text-[var(--admin-heading)]">
-                    {(student?.name ?? "?").charAt(0).toUpperCase()}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold text-[var(--admin-heading)]">
-                      {student?.name ?? "Deleted student"}
+                  <Link
+                    href={`/admin/ielts/attempts/${attempt.id}`}
+                    className="flex min-w-0 flex-1 items-center gap-3 py-3.5 pl-6 pr-3 transition-colors"
+                  >
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--admin-card)] text-sm font-semibold text-[var(--admin-heading)]">
+                      {(student?.name ?? "?").charAt(0).toUpperCase()}
                     </span>
-                    <span className="mt-0.5 block truncate text-xs text-[var(--admin-body)]">
-                      {test ? "" : `${attemptTest.title} · `}
-                      {when(attempt.submittedAt)}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold text-[var(--admin-heading)]">
+                        {student?.name ?? "Deleted student"}
+                      </span>
+                      <span className="mt-0.5 block truncate text-xs text-[var(--admin-body)]">
+                        {test ? "" : `${attemptTest.title} · `}
+                        {when(attempt.submittedAt)}
+                      </span>
                     </span>
-                  </span>
-                  {attempt.band && (
-                    <span className="font-display text-lg font-semibold text-[var(--admin-heading)]">
-                      {formatBand(attempt.band)}
+                    {attempt.band && (
+                      <span className="font-display text-lg font-semibold text-[var(--admin-heading)]">
+                        {formatBand(attempt.band)}
+                      </span>
+                    )}
+                    <span className={`admin-status-label ${badge.className}`}>
+                      {badge.label}
                     </span>
+                  </Link>
+                  {user?.role === "super_admin" ? (
+                    <button
+                      type="button"
+                      className="admin-icon-button mr-4 shrink-0"
+                      aria-label={`Delete ${student?.name ?? "this"} attempt`}
+                      disabled={remove.isPending}
+                      onClick={() =>
+                        confirm(
+                          `Delete ${student?.name ?? "this student"}'s attempt of "${attemptTest.title}"?\n\nThe answers, score and feedback are removed for good. This can't be undone.`
+                        ) && remove.mutate({ id: attempt.id })
+                      }
+                    >
+                      <Trash2 className="h-4 w-4 text-red-500" />
+                    </button>
+                  ) : (
+                    <span className="pr-3" />
                   )}
-                  <span className={`admin-status-label ${badge.className}`}>
-                    {badge.label}
-                  </span>
-                </Link>
+                </div>
               );
             })
           )}
