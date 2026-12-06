@@ -3,7 +3,11 @@
  * In copied text an answer field shows as its question number ending a line, with the rest
  * of the sentence on the next line.
  */
-import { choiceSelectionCount, type MockQuestionType } from "@shared/mock";
+import {
+  choiceSelectionCount,
+  hasOptionBox,
+  type MockQuestionType,
+} from "@shared/mock";
 
 export type PastedQuestion = { prompt: string; options: string[] };
 
@@ -17,6 +21,8 @@ export type PastedGroup = {
   | {
       /** Layout HTML with one [[0]] box per question; the real numbers are given on adding. */
       html: string;
+      /** The printed word list (A, B, C…) of a summary, without its letters. */
+      options?: string[];
     }
   | { questions: PastedQuestion[] }
 );
@@ -78,6 +84,7 @@ function parseCompletion(all: string[]): PasteResult {
     count: number;
     blocks: string[];
     titled: boolean;
+    words: string[];
   }[] = [];
   /** The next question number expected, so other numbers in the text stay as text. */
   let expected: number | null = null;
@@ -94,6 +101,7 @@ function parseCompletion(all: string[]): PasteResult {
         count: 0,
         blocks: [],
         titled: false,
+        words: [],
       });
       continue;
     }
@@ -103,6 +111,22 @@ function parseCompletion(all: string[]): PasteResult {
         error:
           "Start your selection at the instruction, e.g. “Complete the notes below.”",
       };
+    // A printed word list: "A     trees<tab>B     endangered species<tab>…".
+    if (!group.blocks.length && hasOptionBox(group.type)) {
+      const items = line.split(/\t+/);
+      const listed = items.map(
+        (item, at) =>
+          item.match(
+            new RegExp(
+              `^${String.fromCharCode(65 + group.words.length + at)}(?:\\s{2,}|\\s+)(\\S.*)$`
+            )
+          )?.[1]
+      );
+      if (listed.every(Boolean) && (items.length > 1 || group.words.length)) {
+        group.words.push(...(listed as string[]).map(word => word.trim()));
+        continue;
+      }
+    }
     if (!group.blocks.length && INSTRUCTION.test(line)) {
       group.instruction += `\n\n${line.replace(WORD_LIMIT, "**$1**")}`;
       continue;
@@ -167,11 +191,12 @@ function parseCompletion(all: string[]): PasteResult {
       error: `No answer gaps found under “${empty.instruction.split("\n")[0]}”`,
     };
   return {
-    groups: groups.map(({ type, instruction, blocks, count }) => ({
+    groups: groups.map(({ type, instruction, blocks, count, words }) => ({
       type,
       instruction,
       count,
       html: blocks.join(""),
+      ...(words.length && { options: words }),
     })),
     count: groups.reduce((total, group) => total + group.count, 0),
   };
@@ -194,6 +219,8 @@ function fieldType(lines: string[]): MockQuestionType | null {
     return "matching";
   // Before the choices: "Choose THREE answers from the box" is matching.
   if (MATCHING.test(all)) return "matching";
+  // "Write the correct letter, A, B, C or D." is the same as "Choose the correct letter".
+  if (/^write the correct letter,?\s*A,\s*B,/im.test(all)) return "one_choice";
   const choose = /^choose (two|three|four|five) (letters|answers)/im.exec(all);
   if (choose) return `${choose[1].toLowerCase()}_choices` as MockQuestionType;
   if (/^choose the correct (letter|answer)/im.test(all)) return "one_choice";

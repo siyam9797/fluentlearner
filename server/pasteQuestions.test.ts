@@ -427,3 +427,78 @@ Early humans made the sharp points of their 1
     expect(html).toContain("<span data-answer-box>[[0]]</span> made of stone");
   });
 });
+
+describe("lettered choice sets and printed word lists", () => {
+  const text = `Questions 14-15
+Practice this section only
+Write the correct letter, A, B, C or D.
+
+14 What did the 2006 discovery of the animal bone reveal about the lynx?
+A
+
+Its physical appearance was very distinctive.
+B
+
+Its extinction was linked to the spread of farming.
+C
+
+It vanished from Britain several thousand years ago.
+D
+
+It survived in Britain longer than was previously thought.
+15 What point does the writer make in the third paragraph?
+A
+
+Their presence can increase biodiversity.
+B
+
+They may cause damage to local ecosystems.
+C
+
+Their behaviour can alter.
+D
+
+They should be reintroduced only to native areas.
+Questions 16-17
+Practice this section only
+Complete the summary using the list of words and phrases A-F below.
+
+Write the correct letter, A-F.
+
+A     trees\tB     endangered species\tC     hillsides
+D     wild animals\tE     humans\tF     farm animals
+Reintroducing the lynx to Britain
+
+There is no evidence that the lynx has ever put 
+16
+Drop answer here
+ in danger, and it would reduce the numbers of certain 
+17
+Drop answer here
+ in recent decades.
+
+Drag an option into a blank, or click an option and then a blank.`;
+
+  it("reads the choices and takes the word list out of the text", () => {
+    const result = parsePastedQuestions(text);
+    if ("error" in result) throw new Error(result.error);
+    expect(result.count).toBe(4);
+    expect(result.groups[0]!.type).toBe("one_choice");
+    const summary = result.groups[1] as {
+      html: string;
+      options?: string[];
+      instruction: string;
+    };
+    expect(summary.options).toEqual([
+      "trees",
+      "endangered species",
+      "hillsides",
+      "wild animals",
+      "humans",
+      "farm animals",
+    ]);
+    expect(summary.html.startsWith("<h3>Reintroducing the lynx")).toBe(true);
+    expect(summary.html).not.toContain("hillsides");
+    expect(summary.instruction).toContain("Write the correct letter, A-F.");
+  });
+});

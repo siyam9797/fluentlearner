@@ -80,6 +80,8 @@ export type LayoutGroup = {
   /** Instruction kept until the group's first question exists. */
   instruction: string;
   html: string;
+  /** A pasted word list (A, B, C…) for the group's new questions. */
+  options?: string[];
 };
 
 const GROUP_PATTERN =

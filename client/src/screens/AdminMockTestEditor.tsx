@@ -428,7 +428,11 @@ function syncLayoutGroups(
           prompt: `${QUESTION_TYPE_LABELS[type]} question`,
           // A new box joins the previous box's option list (A–F), if it has one.
           ...(hasOptionBox(type) &&
-            previous?.type === type && { options: [...previous.options] }),
+            (previous?.type === type
+              ? { options: [...previous.options] }
+              : group.options?.length
+                ? { options: [...group.options] }
+                : {})),
         })
       );
     }
@@ -3513,11 +3517,11 @@ export default function AdminMockTestEditor() {
                 item.instruction,
             })
           );
-          const { type, instruction, html } = group;
+          const { type, instruction, html, options } = group;
           return syncLayoutGroups(
             sections,
             index,
-            [...existing, { type, instruction, html }],
+            [...existing, { type, instruction, html, options }],
             type
           );
         }, prev);
