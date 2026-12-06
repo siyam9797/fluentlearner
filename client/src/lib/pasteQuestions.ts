@@ -368,10 +368,23 @@ function parseFields(lines: string[], type: MockQuestionType): PasteResult {
   let loose = "";
   /** Titles printed above the first choice question, e.g. "Minster Park". */
   const titles: string[] = [];
+  /** Inside the worked example some papers print first: its stem and options aren't questions. */
+  let inExample = false;
 
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index];
     if (!line) continue;
+    if (/^example$/i.test(line) && !questions.length) {
+      inExample = true;
+      continue;
+    }
+    if (inExample) {
+      // The example ends at the first numbered question: a numbered line, then option A.
+      const next = lines.slice(index + 1).find(Boolean) ?? "";
+      if (!/^\d{1,2}\s+\S/.test(line) || !/^A(?:[.)]?\s|$)/.test(next))
+        continue;
+      inExample = false;
+    }
     if (isInformation && !questions.length && !/^\d/.test(line)) {
       // All of its wording is instruction, apart from the row of letters.
       if (!/^[A-J](\s+[A-J])+$/.test(line)) instruction.push(line);

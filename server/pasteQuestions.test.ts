@@ -649,3 +649,55 @@ They showed little interest.`);
     expect(result.groups[1]!.type).toBe("two_choices");
   });
 });
+
+describe("a worked example is not a question", () => {
+  it("skips the Example block before question 1", () => {
+    const result = parsePastedQuestions(`Questions 1-2
+Practice this section only
+Choose the correct letter, A, B or C.
+
+Free activities in the Burnham area
+
+Example
+The caller wants to find out about events on
+
+A   27 June.
+
+B   28 June.
+
+C   29 June.
+
+1 The ‘Family Welcome’ event in the art gallery begins at
+A
+
+10 am.
+B
+
+10.30 am.
+C
+
+2 pm.
+2 The film that is now shown is about
+A
+
+sculpture.
+B
+
+painting.
+C
+
+ceramics.`);
+    if ("error" in result) throw new Error(result.error);
+    expect(result.count).toBe(2);
+    const group = result.groups[0] as {
+      instruction: string;
+      questions: { prompt: string; options: string[] }[];
+    };
+    expect(group.questions.map(question => question.prompt)).toEqual([
+      "The ‘Family Welcome’ event in the art gallery begins at",
+      "The film that is now shown is about",
+    ]);
+    expect(group.instruction).toContain("Free activities in the Burnham area");
+    expect(group.instruction).not.toContain("27 June");
+  });
+});
