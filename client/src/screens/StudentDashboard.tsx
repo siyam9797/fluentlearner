@@ -66,6 +66,7 @@ import {
   bookTitle,
   formatBand,
   seriesModuleTitle,
+  SPEAKING_COMING_SOON,
   type MockModule,
 } from "@shared/mock";
 
@@ -81,6 +82,14 @@ const MODULE_ORDER: MockModule[] = [
   "writing",
   "speaking",
 ];
+/** Speaking is closed to students for now: its tests show "Coming soon" and can't be started. */
+const isComingSoon = (module: MockModule) =>
+  SPEAKING_COMING_SOON && module === "speaking";
+const comingSoon = {
+  label: "Coming soon",
+  run: () => toast.info("Speaking tests are coming soon."),
+};
+
 const STATUS_TEXT = {
   in_progress: "In progress",
   submitted: "Awaiting marking",
@@ -114,6 +123,7 @@ function useTestActions() {
     onError: err => toast.error(err.message),
   });
   const actionFor = (test: StudentTest) => {
+    if (isComingSoon(test.module)) return comingSoon;
     const canStart = test.attemptsLeft === null || test.attemptsLeft > 0;
     if (test.inProgressAttemptId)
       return {
@@ -286,20 +296,23 @@ function QuestionTypePractice({
       return drill ? [{ test, drill }] : [];
     });
   const actionFor = (key: string, { test, drill }: DrillSet) =>
-    drill.inProgressAttemptId
-      ? {
-          label: "Resume",
-          run: () => navigate(`/student/attempts/${drill.inProgressAttemptId}`),
-        }
-      : {
-          label: drill.attemptsUsed ? "Try again" : "Start",
-          run: () =>
-            start.mutate({
-              testId: test.id,
-              mode: "practice",
-              practiceType: key,
-            }),
-        };
+    isComingSoon(test.module)
+      ? comingSoon
+      : drill.inProgressAttemptId
+        ? {
+            label: "Resume",
+            run: () =>
+              navigate(`/student/attempts/${drill.inProgressAttemptId}`),
+          }
+        : {
+            label: drill.attemptsUsed ? "Try again" : "Start",
+            run: () =>
+              start.mutate({
+                testId: test.id,
+                mode: "practice",
+                practiceType: key,
+              }),
+          };
   const openSets = openType ? setsFor(openType) : [];
   const openInfo = types.find(type => type.key === openType);
 
@@ -347,7 +360,7 @@ function QuestionTypePractice({
               <span
                 className={module === item ? "text-white/60" : "text-ink/40"}
               >
-                {count}
+                {isComingSoon(item) ? "Soon" : count}
               </span>
             </button>
           );
@@ -543,7 +556,9 @@ function FullPracticeTests({
               <span
                 className={current === item ? "text-white/60" : "text-ink/40"}
               >
-                {tests.filter(test => test.module === item).length}
+                {isComingSoon(item)
+                  ? "Soon"
+                  : tests.filter(test => test.module === item).length}
               </span>
             </button>
           );
@@ -674,7 +689,9 @@ function TestsHome({
     ? gradedBands.reduce((sum, band) => sum + band, 0) / gradedBands.length
     : null;
   // Resume whichever attempt is open, whatever mode it was started in.
-  const openTest = serverTests.find(test => test.inProgressAttemptId);
+  const openTest = serverTests.find(
+    test => test.inProgressAttemptId && !isComingSoon(test.module)
+  );
   const continueTest = openTest
     ? inMode(
         openTest,
@@ -685,6 +702,7 @@ function TestsHome({
     continueTest ??
     allTests.find(
       test =>
+        !isComingSoon(test.module) &&
         !test.attemptsUsed &&
         (test.attemptsLeft === null || test.attemptsLeft > 0)
     );
@@ -825,7 +843,7 @@ function TestsHome({
                           {MODULE_LABELS[module]}
                         </span>
                         <strong className="text-xl text-ink">
-                          {formatBand(best)}
+                          {isComingSoon(module) ? "Soon" : formatBand(best)}
                         </strong>
                       </dt>
                       <dd className="mt-4 h-1.5 overflow-hidden rounded-full bg-ink/10">

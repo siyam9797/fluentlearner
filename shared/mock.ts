@@ -33,6 +33,12 @@ export type MockQuestionType =
   | "sentence_completion"
   | "short_answers";
 
+/**
+ * While true, students see Speaking as "Coming soon" and can't start Speaking tests.
+ * Admins can still build and grade them. Set to false to open Speaking to students.
+ */
+export const SPEAKING_COMING_SOON = true;
+
 export const MODULE_LABELS: Record<MockModule, string> = {
   reading: "Reading",
   listening: "Listening",
