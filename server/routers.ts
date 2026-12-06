@@ -39,7 +39,23 @@ import {
   router,
 } from "./_core/trpc";
 import Anthropic from "@anthropic-ai/sdk";
-import { AI_API_KEY_SETTING, checkAiApiKey, savedAiApiKey } from "./aiGrading";
+import {
+  AI_API_KEY_SETTING,
+  AI_PROVIDER_SETTING,
+  GEMINI_API_KEY_SETTING,
+  GEMINI_MODEL_SETTING,
+  activeAiProvider,
+  checkAiApiKey,
+  savedAiApiKey,
+  savedGeminiApiKey,
+  savedGeminiModel,
+} from "./aiGrading";
+import {
+  GeminiError,
+  defaultGeminiModel,
+  listGeminiModels,
+  testGeminiModel,
+} from "./gemini";
 import {
   getPublicSiteSettings,
   SECRET_SETTING_KEYS,
@@ -1124,6 +1140,7 @@ export const appRouter = router({
       const saved = await savedAiApiKey();
       const env = process.env.ANTHROPIC_API_KEY?.trim() || null;
       const key = saved ?? env;
+      const geminiKey = await savedGeminiApiKey();
       return {
         source: saved
           ? ("settings" as const)
@@ -1131,8 +1148,120 @@ export const appRouter = router({
             ? ("environment" as const)
             : null,
         hint: key ? `…${key.slice(-4)}` : null,
+        gemini: {
+          hint: geminiKey ? `…${geminiKey.slice(-4)}` : null,
+          model: await savedGeminiModel(),
+        },
+        /** The provider that marks right now. */
+        provider: await activeAiProvider(),
       };
     }),
+
+    /** Checks a Gemini key, saves it, and picks a model that works with it. */
+    saveGeminiKey: superAdminProcedure
+      .input(z.object({ apiKey: z.string().trim().min(20).max(300) }))
+      .mutation(async ({ input }) => {
+        let models: string[];
+        try {
+          models = await listGeminiModels(input.apiKey);
+        } catch (error) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message:
+              error instanceof GeminiError && error.status
+                ? "Google rejected this API key. Check it and try again."
+                : "Could not check the key with Google.",
+          });
+        }
+        await upsertSiteSetting(
+          GEMINI_API_KEY_SETTING,
+          input.apiKey,
+          "secret",
+          "ai",
+          "Gemini API key"
+        );
+        // A model counts only once a real request has worked on this key.
+        let model: string | null = null;
+        const choice = defaultGeminiModel(models);
+        if (choice) {
+          try {
+            await testGeminiModel(input.apiKey, choice);
+            model = choice;
+          } catch {
+            model = null;
+          }
+        }
+        await upsertSiteSetting(
+          GEMINI_MODEL_SETTING,
+          model,
+          "text",
+          "ai",
+          "Gemini model"
+        );
+        return { models, model };
+      }),
+
+    /** The models the saved Gemini key can use. */
+    geminiModels: superAdminProcedure.query(async () => {
+      const key = await savedGeminiApiKey();
+      if (!key) return [] as string[];
+      try {
+        return await listGeminiModels(key);
+      } catch {
+        return [] as string[];
+      }
+    }),
+
+    /** Chooses the Gemini model, after a small test request shows it works. */
+    setGeminiModel: superAdminProcedure
+      .input(z.object({ model: z.string().trim().min(3).max(100) }))
+      .mutation(async ({ input }) => {
+        const key = await savedGeminiApiKey();
+        if (!key)
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "Save a Gemini API key first.",
+          });
+        try {
+          await testGeminiModel(key, input.model);
+        } catch (error) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message:
+              error instanceof GeminiError
+                ? error.message
+                : "Could not test this model.",
+          });
+        }
+        await upsertSiteSetting(
+          GEMINI_MODEL_SETTING,
+          input.model,
+          "text",
+          "ai",
+          "Gemini model"
+        );
+        return { success: true };
+      }),
+
+    clearGeminiKey: superAdminProcedure.mutation(async () => {
+      await upsertSiteSetting(GEMINI_API_KEY_SETTING, null, "secret", "ai");
+      await upsertSiteSetting(GEMINI_MODEL_SETTING, null, "text", "ai");
+      return { success: true };
+    }),
+
+    /** Which AI marks when both are set up. */
+    setProvider: superAdminProcedure
+      .input(z.object({ provider: z.enum(["anthropic", "gemini"]) }))
+      .mutation(async ({ input }) => {
+        await upsertSiteSetting(
+          AI_PROVIDER_SETTING,
+          input.provider,
+          "text",
+          "ai",
+          "AI provider"
+        );
+        return { success: true };
+      }),
 
     /** Checks the key with Anthropic, then saves it. */
     saveKey: superAdminProcedure

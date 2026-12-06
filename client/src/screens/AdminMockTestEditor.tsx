@@ -2646,8 +2646,19 @@ function validate(settings: Settings, sections: SectionDraft[]) {
         return `Question ${n} has no prompt.`;
       const selectionCount = choiceSelectionCount(q.type);
       if (selectionCount) {
-        if (q.options.filter(o => o.trim()).length < 2)
-          return `Question ${n} needs at least two options.`;
+        // Matching and labelling sets share one list that can be filled in later, so a draft
+        // may leave it empty. A Reading diagram takes written answers and has no list.
+        const laterList = isGroupedType(q.type) && !needsAnswers;
+        const written =
+          settings.module === "reading" && q.type === "diagram_labeling";
+        if (
+          q.options.filter(o => o.trim()).length < 2 &&
+          !laterList &&
+          !written
+        )
+          return isGroupedType(q.type)
+            ? missing(`Question ${n} needs its list of options.`)
+            : `Question ${n} needs at least two options.`;
         if (needsAnswers && q.answers.length !== selectionCount)
           return missing(
             `Choose ${selectionCount} correct ${selectionCount === 1 ? "option" : "options"} for question ${n}.`

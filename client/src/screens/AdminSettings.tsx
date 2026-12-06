@@ -539,29 +539,70 @@ function SslcommerzSettings() {
   );
 }
 
-/** Super Admin: the Anthropic API key used for AI marking of Writing and Speaking. */
+/** Super Admin: which AI marks Writing and Speaking, and the keys it needs. */
 function AiSettings() {
   const utils = trpc.useUtils();
   const status = trpc.aiSettings.status.useQuery();
+  const models = trpc.aiSettings.geminiModels.useQuery(undefined, {
+    enabled: !!status.data?.gemini.hint,
+  });
   const [apiKey, setApiKey] = useState("");
+  const [geminiKey, setGeminiKey] = useState("");
+  const refresh = async () => {
+    await utils.aiSettings.invalidate();
+    utils.mockTests.aiAvailable.invalidate();
+  };
+  const onError = (error: { message: string }) => toast.error(error.message);
   const saveKey = trpc.aiSettings.saveKey.useMutation({
     onSuccess: async () => {
       setApiKey("");
-      await utils.aiSettings.status.invalidate();
-      utils.mockTests.aiAvailable.invalidate();
-      toast.success("API key checked and saved. AI marking is on.");
+      await refresh();
+      toast.success("API key checked and saved.");
     },
-    onError: error => toast.error(error.message),
+    onError,
   });
   const clearKey = trpc.aiSettings.clearKey.useMutation({
     onSuccess: async () => {
-      await utils.aiSettings.status.invalidate();
-      utils.mockTests.aiAvailable.invalidate();
+      await refresh();
       toast.success("API key removed.");
     },
-    onError: error => toast.error(error.message),
+    onError,
+  });
+  const saveGemini = trpc.aiSettings.saveGeminiKey.useMutation({
+    onSuccess: async ({ model }) => {
+      setGeminiKey("");
+      await refresh();
+      if (model) toast.success(`Gemini key saved. Using ${model}.`);
+      else
+        toast.warning(
+          "Gemini key saved, but no model worked yet. Choose one below."
+        );
+    },
+    onError,
+  });
+  const setModel = trpc.aiSettings.setGeminiModel.useMutation({
+    onSuccess: async () => {
+      await refresh();
+      toast.success("Model works and is selected.");
+    },
+    onError,
+  });
+  const clearGemini = trpc.aiSettings.clearGeminiKey.useMutation({
+    onSuccess: async () => {
+      await refresh();
+      toast.success("Gemini key removed.");
+    },
+    onError,
+  });
+  const setProvider = trpc.aiSettings.setProvider.useMutation({
+    onSuccess: refresh,
+    onError,
   });
   const source = status.data?.source ?? null;
+  const gemini = status.data?.gemini;
+  const provider = status.data?.provider ?? null;
+  const field =
+    "mt-2 h-11 w-full border border-[#d9d9d9] px-3.5 font-mono text-sm outline-none focus:border-[#c76f42]";
 
   return (
     <section>
@@ -569,29 +610,135 @@ function AiSettings() {
         AI marking
       </h2>
       <p className="mb-8 mt-1 text-sm text-[#747d87]">
-        Claude marks Writing and Speaking attempts with IELTS band scores and
-        feedback. Add an Anthropic API key to turn it on.
+        AI marks Writing and Speaking attempts with IELTS band scores and
+        feedback. Set up Gemini (has a free tier) or Anthropic Claude (paid).
       </p>
       <div className="border-y border-[#dedede] py-5 text-sm text-[#30363d]">
         <strong className="block font-medium">Status</strong>
         <span className="mt-1 block text-xs text-[#747d87]">
           {status.isLoading
             ? "Checking…"
-            : source === "settings"
-              ? `On — using the key saved here (${status.data?.hint}).`
-              : source === "environment"
-                ? `On — using the server's ANTHROPIC_API_KEY (${status.data?.hint}). A key saved here replaces it.`
-                : "Off — no API key is set."}
+            : provider === "gemini"
+              ? `On — Gemini (${gemini?.model}) is marking.`
+              : provider === "anthropic"
+                ? "On — Anthropic Claude is marking."
+                : "Off — add a Gemini or Anthropic key below."}
         </span>
+        {gemini?.hint && source && (
+          <label className="mt-4 block text-xs font-medium">
+            Marks with
+            <select
+              value={provider ?? ""}
+              onChange={event =>
+                setProvider.mutate({
+                  provider: event.target.value as "anthropic" | "gemini",
+                })
+              }
+              className="mt-2 block h-11 w-full border border-[#d9d9d9] px-3 text-sm"
+            >
+              <option value="gemini">Gemini</option>
+              <option value="anthropic">Anthropic Claude</option>
+            </select>
+          </label>
+        )}
       </div>
+
       <form
         className="mt-8"
+        onSubmit={event => {
+          event.preventDefault();
+          if (geminiKey.trim()) saveGemini.mutate({ apiKey: geminiKey.trim() });
+        }}
+      >
+        <h3 className="text-sm font-bold text-[#30363d]">Google Gemini</h3>
+        <label className="mt-3 block text-xs font-medium text-[#30363d]">
+          {gemini?.hint ? `Replace API key (${gemini.hint})` : "Gemini API key"}
+          <input
+            type="password"
+            value={geminiKey}
+            onChange={event => setGeminiKey(event.target.value)}
+            placeholder="AIza…"
+            autoComplete="off"
+            spellCheck={false}
+            className={field}
+          />
+        </label>
+        <p className="mt-2 text-xs text-[#747d87]">
+          Create a free key at aistudio.google.com. It is checked before it is
+          saved and never shown again. On the free tier Google may use the
+          submitted text to improve its products, so students' answers are not
+          private.
+        </p>
+        {gemini?.hint && (
+          <label className="mt-4 block text-xs font-medium text-[#30363d]">
+            Model
+            <select
+              value={gemini.model ?? ""}
+              disabled={setModel.isPending}
+              onChange={event =>
+                event.target.value &&
+                setModel.mutate({ model: event.target.value })
+              }
+              className="mt-2 block h-11 w-full border border-[#d9d9d9] px-3 text-sm"
+            >
+              <option value="">
+                {gemini.model ? gemini.model : "Choose a model…"}
+              </option>
+              {(models.data ?? [])
+                .filter(name => name !== gemini.model)
+                .map(name => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+            </select>
+            <span className="mt-2 block text-xs font-normal text-[#747d87]">
+              A model is tested with a small request when chosen. If it says the
+              free limit is reached, pick another model.
+            </span>
+          </label>
+        )}
+        <div className="flex flex-wrap gap-3 pt-6">
+          <button
+            type="submit"
+            disabled={!geminiKey.trim() || saveGemini.isPending}
+            className="admin-button admin-button-primary min-w-42"
+          >
+            {saveGemini.isPending ? "Checking…" : "Save Gemini key"}
+          </button>
+          {gemini?.hint && (
+            <button
+              type="button"
+              disabled={clearGemini.isPending}
+              onClick={() =>
+                confirm("Remove the saved Gemini key?") && clearGemini.mutate()
+              }
+              className="admin-button admin-button-secondary min-w-42"
+            >
+              Remove key
+            </button>
+          )}
+        </div>
+      </form>
+
+      <form
+        className="mt-12 border-t border-[#dedede] pt-8"
         onSubmit={event => {
           event.preventDefault();
           if (apiKey.trim()) saveKey.mutate({ apiKey: apiKey.trim() });
         }}
       >
-        <label className="block text-xs font-medium text-[#30363d]">
+        <h3 className="text-sm font-bold text-[#30363d]">Anthropic Claude</h3>
+        <p className="mt-1 text-xs text-[#747d87]">
+          {status.isLoading
+            ? "Checking…"
+            : source === "settings"
+              ? `Key saved here (${status.data?.hint}).`
+              : source === "environment"
+                ? `Using the server's ANTHROPIC_API_KEY (${status.data?.hint}). A key saved here replaces it.`
+                : "No key set. Paid, per use."}
+        </p>
+        <label className="mt-3 block text-xs font-medium text-[#30363d]">
           {source === "settings" ? "Replace API key" : "Anthropic API key"}
           <input
             type="password"
@@ -600,14 +747,14 @@ function AiSettings() {
             placeholder="sk-ant-…"
             autoComplete="off"
             spellCheck={false}
-            className="mt-2 h-11 w-full border border-[#d9d9d9] px-3.5 font-mono text-sm outline-none focus:border-[#c76f42]"
+            className={field}
           />
         </label>
         <p className="mt-2 text-xs text-[#747d87]">
           Create one at console.anthropic.com. The key is checked with Anthropic
           before it's saved, and it's never shown again after saving.
         </p>
-        <div className="flex flex-wrap gap-3 pt-8">
+        <div className="flex flex-wrap gap-3 pt-6">
           <button
             type="submit"
             disabled={!apiKey.trim() || saveKey.isPending}
@@ -621,7 +768,7 @@ function AiSettings() {
               disabled={clearKey.isPending}
               onClick={() =>
                 confirm(
-                  "Remove the saved API key? AI marking stops unless the server has its own key."
+                  "Remove the saved API key? Anthropic marking stops unless the server has its own key."
                 ) && clearKey.mutate()
               }
               className="admin-button admin-button-secondary min-w-42"

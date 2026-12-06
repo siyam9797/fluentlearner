@@ -20,6 +20,9 @@ import {
   overallFromCriteria,
 } from "@shared/mock";
 import AdminSelect from "@/components/AdminSelect";
+import { formatInstruction } from "@/components/InstructionInput";
+import { renderRichHtml } from "@/lib/richHtml";
+import { isHtmlLayout } from "@/lib/listeningLayout";
 
 const STATUS_LABEL = {
   in_progress: "In progress",
@@ -170,6 +173,23 @@ function GradeAttempt({ attemptId }: { attemptId: number }) {
             className="rounded-[var(--radius-card)] bg-[var(--admin-card)] p-6"
           >
             <h3 className="mb-4 font-bold text-gray-900">{section.title}</h3>
+            {/* What the student was asked: for Writing and Speaking, the task or cue card. */}
+            {manual && section.instructions && (
+              <p className="mb-3 whitespace-pre-line text-sm text-gray-700">
+                {formatInstruction(section.instructions)}
+              </p>
+            )}
+            {manual &&
+              section.content &&
+              (isHtmlLayout(section.content) ? (
+                <div className="rich-layout rich-passage mb-5 rounded-[var(--radius-control)] bg-[var(--admin-background)] p-4 text-[15px] leading-[1.7] text-gray-800">
+                  {renderRichHtml(section.content)}
+                </div>
+              ) : (
+                <div className="mb-5 whitespace-pre-line rounded-[var(--radius-control)] bg-[var(--admin-background)] p-4 text-[15px] leading-[1.7] text-gray-800">
+                  {section.content}
+                </div>
+              ))}
             {section.imageUrl && (
               <img
                 src={section.imageUrl}

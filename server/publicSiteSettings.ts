@@ -1,4 +1,4 @@
-import { AI_API_KEY_SETTING } from "./aiGrading";
+import { AI_API_KEY_SETTING, GEMINI_API_KEY_SETTING } from "./aiGrading";
 import { BKASH_SECRET_KEYS } from "./bkash";
 import { getAllSiteSettings } from "./db";
 import { SSLCOMMERZ_SECRET_KEYS } from "./sslcommerz";
@@ -7,6 +7,7 @@ import { META_PROTECTED_SETTING_KEYS } from "./metaSettings";
 /** Payment and AI credentials must never be included in public page data. */
 export const SECRET_SETTING_KEYS = new Set([
   AI_API_KEY_SETTING,
+  GEMINI_API_KEY_SETTING,
   ...BKASH_SECRET_KEYS,
   ...SSLCOMMERZ_SECRET_KEYS,
   ...META_PROTECTED_SETTING_KEYS,

@@ -16,6 +16,12 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { and, asc, eq } from "drizzle-orm";
 import { getDb, getSiteSettingByKey } from "./db";
+import {
+  GeminiError,
+  generateGeminiJson,
+  type JsonSchema,
+  type Part,
+} from "./gemini";
 import { ENV } from "./_core/env";
 import {
   mockAnswers,
@@ -42,13 +48,47 @@ export async function savedAiApiKey() {
   return row?.settingValue?.trim() || null;
 }
 
+/** site_settings keys for Gemini and for choosing which AI marks. */
+export const GEMINI_API_KEY_SETTING = "gemini_api_key";
+export const GEMINI_MODEL_SETTING = "gemini_model";
+export const AI_PROVIDER_SETTING = "ai_provider";
+
+export type AiProvider = "anthropic" | "gemini";
+
+async function settingValue(key: string) {
+  return (await getSiteSettingByKey(key))?.settingValue?.trim() || null;
+}
+
+export const savedGeminiApiKey = () => settingValue(GEMINI_API_KEY_SETTING);
+export const savedGeminiModel = () => settingValue(GEMINI_MODEL_SETTING);
+
 /** The key AI marking uses: the one saved in Settings, else the environment's. */
 async function aiApiKey() {
   return (await savedAiApiKey()) || process.env.ANTHROPIC_API_KEY || null;
 }
 
-export async function isAiGradingConfigured() {
+async function anthropicConfigured() {
   return Boolean((await aiApiKey()) || process.env.ANTHROPIC_AUTH_TOKEN);
+}
+
+async function geminiConfigured() {
+  return Boolean((await savedGeminiApiKey()) && (await savedGeminiModel()));
+}
+
+/** The chosen provider, if it can be used; otherwise whichever one is set up. */
+export async function activeAiProvider(): Promise<AiProvider | null> {
+  const chosen = await settingValue(AI_PROVIDER_SETTING);
+  const [anthropic, gemini] = [
+    await anthropicConfigured(),
+    await geminiConfigured(),
+  ];
+  if (chosen === "gemini" && gemini) return "gemini";
+  if (chosen === "anthropic" && anthropic) return "anthropic";
+  return anthropic ? "anthropic" : gemini ? "gemini" : null;
+}
+
+export async function isAiGradingConfigured() {
+  return (await activeAiProvider()) !== null;
 }
 
 /** Throws Anthropic.AuthenticationError when the key is rejected. */
@@ -121,10 +161,7 @@ const countWords = (text: string | null | undefined) =>
   (text ?? "").trim().split(/\s+/).filter(Boolean).length;
 
 /** Task images: SVG is sent as its source text (Claude reads the data from it); raster images as image blocks. */
-async function imageBlocks(
-  url: string,
-  label: string
-): Promise<Anthropic.Beta.BetaContentBlockParam[]> {
+async function imageBlocks(url: string, label: string): Promise<Part[]> {
   try {
     let data: Buffer;
     if (/^https?:\/\//.test(url)) {
@@ -158,14 +195,7 @@ async function imageBlocks(
     if (!mediaType) return [];
     return [
       { type: "text", text: `${label}:` },
-      {
-        type: "image",
-        source: {
-          type: "base64",
-          media_type: mediaType,
-          data: data.toString("base64"),
-        },
-      },
+      { type: "image", mediaType, data: data.toString("base64") },
     ];
   } catch (error) {
     console.warn("[AI grading] Could not load task image", url, error);
@@ -252,7 +282,7 @@ async function buildContent(
   data: NonNullable<Awaited<ReturnType<typeof loadAttemptForAi>>>
 ) {
   const { test, sections, questions, answers } = data;
-  const content: Anthropic.Beta.BetaContentBlockParam[] = [
+  const content: Part[] = [
     {
       type: "text",
       text: `IELTS ${test.module === "writing" ? "Writing" : "Speaking"} ${test.module === "writing" ? `(${test.variant === "general" ? "General Training" : "Academic"})` : ""} — "${test.title}".\nMark the student's answers below.`,
@@ -286,11 +316,22 @@ async function buildContent(
   return content;
 }
 
-async function callClaude(
-  module: "writing" | "speaking",
-  content: Anthropic.Beta.BetaContentBlockParam[]
-) {
+type Marking = Awaited<ReturnType<typeof callClaude>>;
+
+async function callClaude(module: "writing" | "speaking", parts: Part[]) {
   const criteria = GRADING_CRITERIA[module];
+  const content: Anthropic.Beta.BetaContentBlockParam[] = parts.map(part =>
+    part.type === "text"
+      ? part
+      : {
+          type: "image",
+          source: {
+            type: "base64",
+            media_type: part.mediaType as "image/png",
+            data: part.data,
+          },
+        }
+  );
   const response = await (
     await anthropic()
   ).beta.messages.parse({
@@ -310,7 +351,75 @@ async function callClaude(
     throw new Error("The AI response was cut off.");
   const result = response.parsed_output;
   if (!result) throw new Error("The AI returned an unreadable result.");
+  return { ...collectBands(criteria, result), result, model: response.model };
+}
 
+/** The same marking request, answered by Gemini in JSON. */
+async function callGemini(module: "writing" | "speaking", parts: Part[]) {
+  const criteria = GRADING_CRITERIA[module];
+  const [apiKey, model] = [await savedGeminiApiKey(), await savedGeminiModel()];
+  if (!apiKey || !model) throw new Error("Gemini is not set up.");
+  const schema: JsonSchema = {
+    type: "object",
+    properties: {
+      criteria: {
+        type: "array",
+        description: "Exactly one entry for each criterion",
+        items: {
+          type: "object",
+          properties: {
+            criterion: { type: "string", enum: [...criteria] },
+            band: {
+              type: "number",
+              description: "Band from 0 to 9 in steps of 0.5",
+            },
+            comment: {
+              type: "string",
+              description: "One or two sentences explaining this band",
+            },
+          },
+          required: ["criterion", "band", "comment"],
+        },
+      },
+      overall_feedback: {
+        type: "string",
+        description:
+          "Feedback for the student, ending with 2-3 concrete actions",
+      },
+      answers: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            question_id: { type: "integer" },
+            feedback: { type: "string" },
+          },
+          required: ["question_id", "feedback"],
+        },
+      },
+    },
+    required: ["criteria", "overall_feedback", "answers"],
+  };
+  const { json, model: used } = await generateGeminiJson({
+    apiKey,
+    model,
+    system: `${SYSTEM_PROMPT}\n\n${module === "writing" ? WRITING_RULES : SPEAKING_RULES}\n\nAnswer only with JSON in the requested format.`,
+    parts,
+    schema,
+  });
+  const parsed = evaluationSchema(criteria).safeParse(json);
+  if (!parsed.success) throw new Error("The AI returned an unreadable result.");
+  return {
+    ...collectBands(criteria, parsed.data),
+    result: parsed.data,
+    model: used,
+  };
+}
+
+function collectBands(
+  criteria: readonly string[],
+  result: z.infer<ReturnType<typeof evaluationSchema>>
+) {
   const bands: Record<string, number> = {};
   const comments: Record<string, string> = {};
   for (const item of result.criteria) {
@@ -320,7 +429,16 @@ async function callClaude(
   const missing = criteria.filter(name => bands[name] === undefined);
   if (missing.length)
     throw new Error(`The AI did not mark: ${missing.join(", ")}`);
-  return { bands, comments, result, model: response.model };
+  return { bands, comments };
+}
+
+async function mark(
+  module: "writing" | "speaking",
+  parts: Part[]
+): Promise<Marking> {
+  return (await activeAiProvider()) === "gemini"
+    ? callGemini(module, parts)
+    : callClaude(module, parts);
 }
 
 async function saveEvaluation(attemptId: number, evaluation: AiEvaluation) {
@@ -345,7 +463,7 @@ export async function runAiEvaluation(attemptId: number) {
   const startedAt = new Date().toISOString();
   await saveEvaluation(attempt.id, { status: "pending", createdAt: startedAt });
   try {
-    const { bands, comments, result, model } = await callClaude(
+    const { bands, comments, result, model } = await mark(
       test.module,
       await buildContent(data)
     );
@@ -413,9 +531,11 @@ export async function runAiEvaluation(attemptId: number) {
     const message =
       error instanceof Anthropic.APIError
         ? `AI service error (${error.status ?? "network"})`
-        : error instanceof Error
+        : error instanceof GeminiError
           ? error.message
-          : "AI marking failed";
+          : error instanceof Error
+            ? error.message
+            : "AI marking failed";
     console.error(`[AI grading] Attempt ${attempt.id} failed:`, error);
     await saveEvaluation(attempt.id, {
       status: "failed",
