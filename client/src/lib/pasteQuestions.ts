@@ -141,7 +141,9 @@ function parseCompletion(all: string[]): PasteResult {
       if (
         !next ||
         TASKS.some(([pattern]) => pattern.test(next)) ||
-        RANGE.test(next)
+        RANGE.test(next) ||
+        // A new line of notes starts with its label: "4000 BC: …", "17th century: …".
+        /^[A-Z0-9][^:]{0,40}:(\s|$)/.test(next)
       ) {
         rest = "";
         break;
@@ -197,6 +199,9 @@ function fieldType(lines: string[]): MockQuestionType | null {
   if (/^choose the correct (letter|answer)/im.test(all)) return "one_choice";
   const label = /^label the (map|plan|diagram)/im.exec(all);
   if (label) return `${label[1].toLowerCase()}_labeling` as MockQuestionType;
+  // The statements may only be introduced by the key: "TRUE if the statement agrees…".
+  if (/^TRUE\s+if\b/m.test(all)) return "tfng";
+  if (/^YES\s+if\b/m.test(all)) return "ynng";
   if (/^do the following statements agree/im.test(all))
     return /claims|views|\bYES\b/.test(all) ? "ynng" : "tfng";
   return null;

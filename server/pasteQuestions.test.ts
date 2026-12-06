@@ -361,3 +361,69 @@ to add more evidence`;
     expect(summary.instruction).toContain("Write the correct letter, A-I.");
   });
 });
+
+describe("True / False / Not Given introduced by its key", () => {
+  it("reads the statements and ignores the printed options", () => {
+    const result = parsePastedQuestions(`Questions 9-10
+Practice this section only
+Write
+
+TRUE               if the statement agrees with the information
+
+FALSE              if the statement contradicts the information
+
+NOT GIVEN    if there is no information on this
+
+9 In 1887, HM Ashley had the fastest bottle-producing machine that existed at the time.
+A
+
+TRUE
+B
+
+FALSE
+C
+
+NOT GIVEN
+10 Michael Owens was hired by a large US company to design a machine for them.
+A
+
+TRUE
+B
+
+FALSE
+C
+
+NOT GIVEN`);
+    if ("error" in result) throw new Error(result.error);
+    expect(result.count).toBe(2);
+    const group = result.groups[0] as {
+      type: string;
+      questions: { prompt: string; options: string[] }[];
+      instruction: string;
+    };
+    expect(group.type).toBe("tfng");
+    expect(group.questions.map(question => question.prompt)).toEqual([
+      "In 1887, HM Ashley had the fastest bottle-producing machine that existed at the time.",
+      "Michael Owens was hired by a large US company to design a machine for them.",
+    ]);
+    expect(group.instruction).toContain("TRUE");
+  });
+});
+
+describe("notes lines that end in a gap", () => {
+  it("starts a new line when the next one begins with a capital or a number", () => {
+    const result = parsePastedQuestions(`Complete the notes below.
+
+Choose ONE WORD ONLY from the passage for each answer.
+
+Early humans made the sharp points of their 1 
+4000 BC: 2 
+ made of stone were coated in glass.`);
+    if ("error" in result) throw new Error(result.error);
+    const html = (result.groups[0] as { html: string }).html;
+    expect(html).toContain(
+      "their <span data-answer-box>[[0]]</span></p><p>4000 BC:"
+    );
+    expect(html).toContain("<span data-answer-box>[[0]]</span> made of stone");
+  });
+});
