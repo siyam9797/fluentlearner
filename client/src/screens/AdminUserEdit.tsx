@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Check, Loader2 } from "lucide-react";
+import { Check, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import AdminPageHeader from "@/components/AdminPageHeader";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -53,6 +53,15 @@ export default function AdminUserEdit({ id }: { id: number }) {
       await utils.users.list.invalidate();
       toast.success("User updated");
       navigate(form.role === "student" ? "/admin/students" : "/admin/users");
+    },
+    onError: error => toast.error(error.message),
+  });
+
+  const remove = trpc.users.delete.useMutation({
+    onSuccess: async () => {
+      await utils.users.list.invalidate();
+      toast.success("User deleted");
+      navigate(list.href);
     },
     onError: error => toast.error(error.message),
   });
@@ -208,6 +217,25 @@ export default function AdminUserEdit({ id }: { id: number }) {
           >
             Cancel
           </button>
+          {user?.role === "super_admin" && account && !isSelf && (
+            <button
+              type="button"
+              className="admin-button admin-button-secondary ml-auto inline-flex items-center gap-2"
+              disabled={remove.isPending}
+              onClick={() =>
+                confirm(
+                  `Delete ${account.name || account.email} for good?\n\nThe account and all their test attempts, answers and results are removed. Enrollment and payment records are kept. This can't be undone.\n\nTo only stop them signing in, turn the account off instead.`
+                ) && remove.mutate({ id })
+              }
+            >
+              {remove.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Trash2 className="h-4 w-4 text-red-500" />
+              )}
+              Delete user
+            </button>
+          )}
         </div>
       </form>
     </div>

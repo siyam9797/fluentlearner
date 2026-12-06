@@ -64,3 +64,17 @@ describe("deleting attempts", () => {
     }
   );
 });
+
+describe("deleting users", () => {
+  it.each(["admin", "staff", "mentor", "student"])(
+    "%s cannot delete a user",
+    async role => {
+      const caller = usersRouter.createCaller({
+        user: { role },
+      } as TrpcContext);
+      await expect(caller.delete({ id: 1 })).rejects.toMatchObject({
+        code: "FORBIDDEN",
+      });
+    }
+  );
+});

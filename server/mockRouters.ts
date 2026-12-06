@@ -502,6 +502,28 @@ export const usersRouter = router({
       });
     }),
 
+  /** Super Admin only: permanently deletes an account and its test attempts. */
+  delete: superAdminProcedure
+    .input(z.object({ id: z.number().int() }))
+    .mutation(async ({ input, ctx }) => {
+      const target = await getAppUserById(input.id);
+      if (!target) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "User not found" });
+      }
+      // The local developer login (id 0) is linked to the account with its email.
+      if (
+        target.id === ctx.user.id ||
+        target.email.toLowerCase() === ctx.user.email?.toLowerCase()
+      ) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "You cannot delete your own account",
+        });
+      }
+      await mock.deleteUser(input.id);
+      return { ok: true };
+    }),
+
   resetPassword: adminProcedure
     .input(
       z.object({

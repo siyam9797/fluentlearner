@@ -1414,6 +1414,29 @@ export async function listUsers() {
   });
 }
 
+/**
+ * Removes a user with their test attempts and answers. Enrollment and payment records keep
+ * the name and email they were made with, so the accounts books stay complete.
+ */
+export async function deleteUser(userId: number) {
+  const database = await db();
+  await database.transaction(async tx => {
+    const attempts = await tx
+      .select({ id: mockAttempts.id })
+      .from(mockAttempts)
+      .where(eq(mockAttempts.userId, userId));
+    if (attempts.length)
+      await tx.delete(mockAnswers).where(
+        inArray(
+          mockAnswers.attemptId,
+          attempts.map(attempt => attempt.id)
+        )
+      );
+    await tx.delete(mockAttempts).where(eq(mockAttempts.userId, userId));
+    await tx.delete(appUsers).where(eq(appUsers.id, userId));
+  });
+}
+
 export async function updateUser(
   id: number,
   values: {
