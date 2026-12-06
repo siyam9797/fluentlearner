@@ -215,7 +215,7 @@ function fieldType(lines: string[]): MockQuestionType | null {
   if (/\bwhich (paragraph|section) contains\b/i.test(all))
     return "matching_information";
   // "Complete each sentence with the correct ending, A-F": the endings are a lettered list.
-  if (/^complete each sentence with the correct ending/im.test(all))
+  if (/^complete each sentence with the correct (ending|letter)/im.test(all))
     return "matching";
   // Before the choices: "Choose THREE answers from the box" is matching.
   if (MATCHING.test(all)) return "matching";

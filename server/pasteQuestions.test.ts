@@ -502,3 +502,32 @@ Drag an option into a blank, or click an option and then a blank.`;
     expect(summary.instruction).toContain("Write the correct letter, A-F.");
   });
 });
+
+describe("complete each sentence with the correct letter", () => {
+  it("is a matching set with the sentences as questions", () => {
+    const result = parsePastedQuestions(`Questions 24-25
+Practice this section only
+Complete each sentence with the correct letter below.
+
+Write the correct letter, A-E.
+
+• The audience’s response to different parts of a film can be controlled
+24
+Drop answer here
+• The feelings and motivations of characters become clear
+25
+Drop answer here
+Drag an option into a blank, or click an option and then a blank.`);
+    if ("error" in result) throw new Error(result.error);
+    expect(result.count).toBe(2);
+    const group = result.groups[0] as {
+      type: string;
+      questions: { prompt: string; options: string[] }[];
+    };
+    expect(group.type).toBe("matching");
+    expect(group.questions[1]!.prompt).toBe(
+      "The feelings and motivations of characters become clear"
+    );
+    expect(group.questions[0]!.options).toHaveLength(5);
+  });
+});
