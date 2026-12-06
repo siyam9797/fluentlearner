@@ -234,3 +234,43 @@ Choose NO MORE THAN TWO WORDS from the passage for each answer.
     expect(html).not.toContain("11 What");
   });
 });
+
+describe("diagram labelling with written answers", () => {
+  it("makes one empty question per numbered gap", () => {
+    const result = parsePastedQuestions(`Label the diagrams below.
+
+Choose ONE WORD ONLY from the passage for each answer.
+
+The Persian Qanat Method
+
+1 
+to direct
+the tunnelling
+water runs into a 2 
+used by local people
+vertical shafts to remove earth and for 3 
+Cross-section of a Roman Qanat Shaft
+4 
+made of wood or stone
+5 
+attached to the plumb line
+handholds and footholds used for 6 
+1
+2
+3
+4
+5
+6`);
+    if ("error" in result) throw new Error(result.error);
+    expect(result.count).toBe(6);
+    const group = result.groups[0] as {
+      type: string;
+      questions: { prompt: string; options: string[] }[];
+      instruction: string;
+    };
+    expect(group.type).toBe("diagram_labeling");
+    expect(group.questions).toHaveLength(6);
+    expect(group.questions[0]).toEqual({ prompt: "", options: [] });
+    expect(group.instruction).toContain("**ONE WORD ONLY**");
+  });
+});

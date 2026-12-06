@@ -267,7 +267,44 @@ function parseMatching(all: string[]): PasteResult {
   };
 }
 
+/**
+ * A diagram answered with words from the passage: the labels live in the picture, so the
+ * text only tells how many numbered gaps there are. The questions are left empty.
+ */
+function parseWrittenDiagram(lines: string[]): PasteResult | null {
+  const all = lines.join("\n");
+  if (/\bA\s*(?:-|–|—|to)\s*[B-Z]\b/.test(all) || !WORD_LIMIT.test(all))
+    return null;
+  const instruction = lines.filter(line =>
+    /^(label|choose|write|use)\b/i.test(line)
+  );
+  let last = 0;
+  for (const token of all.match(/(?<![\w.])\d{1,2}(?![\w])/g) ?? [])
+    if (Number(token) === last + 1) last += 1;
+  if (!last) return null;
+  return {
+    groups: [
+      {
+        type: "diagram_labeling",
+        instruction: instruction
+          .map(line => line.replace(WORD_LIMIT, "**$1**"))
+          .join("\n\n"),
+        questions: Array.from({ length: last }, () => ({
+          prompt: "",
+          options: [],
+        })),
+        count: last,
+      },
+    ],
+    count: last,
+  };
+}
+
 function parseFields(lines: string[], type: MockQuestionType): PasteResult {
+  if (type === "diagram_labeling") {
+    const written = parseWrittenDiagram(lines);
+    if (written) return written;
+  }
   const span = Math.max(1, choiceSelectionCount(type));
   const isChoice = type === "one_choice" || span > 1;
   const isInformation = type === "matching_information";
