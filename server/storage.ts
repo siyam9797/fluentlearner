@@ -35,7 +35,7 @@ export async function storagePut(
 }
 
 /** "My Photo (1).JPG" → { base: "My-Photo-1", ext: "jpg" }; keeps names readable and URL-safe. */
-function cleanFileName(filename: string, fallbackExt: string) {
+export function cleanFileName(filename: string, fallbackExt: string) {
   const dot = filename.lastIndexOf(".");
   const rawBase = dot > 0 ? filename.slice(0, dot) : filename;
   const rawExt = dot > 0 ? filename.slice(dot + 1) : "";

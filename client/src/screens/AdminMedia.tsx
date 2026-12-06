@@ -9,6 +9,7 @@ import {
   Film,
   Loader2,
   MoreVertical,
+  Pencil,
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -144,6 +145,14 @@ export default function AdminMedia() {
     },
     onError: error => toast.error(error.message),
   });
+  const rename = trpc.media.rename.useMutation({
+    onSuccess: async () => {
+      // Pages that show this file read the new address.
+      await utils.invalidate();
+      toast.success("File renamed");
+    },
+    onError: error => toast.error(error.message),
+  });
   const remove = trpc.media.delete.useMutation({
     onSuccess: async () => {
       await utils.media.list.invalidate();
@@ -189,6 +198,24 @@ export default function AdminMedia() {
     await navigator.clipboard.writeText(url);
     setOpenMenu(null);
     toast.success("Media path copied");
+  };
+
+  const renameFile = (file: NonNullable<typeof files>[number]) => {
+    setOpenMenu(null);
+    const extension = file.name.includes(".")
+      ? `.${file.name.split(".").pop()}`
+      : "";
+    const current = extension
+      ? file.name.slice(0, -extension.length)
+      : file.name;
+    const name = prompt(
+      file.inUse
+        ? `New name for “${file.name}” (the extension stays). Everything that uses it will be updated.`
+        : `New name for “${file.name}” (the extension stays).`,
+      current
+    );
+    if (name && name.trim() && name.trim() !== current)
+      rename.mutate({ key: file.key, name: name.trim() });
   };
 
   const deleteFile = (file: NonNullable<typeof files>[number]) => {
@@ -256,9 +283,7 @@ export default function AdminMedia() {
               }`}
             >
               {label}
-              {!isLoading && (
-                <span className="ml-1.5 opacity-60">{count}</span>
-              )}
+              {!isLoading && <span className="ml-1.5 opacity-60">{count}</span>}
             </button>
           );
         })}
@@ -337,6 +362,15 @@ export default function AdminMedia() {
                         <ExternalLink className="h-3.5 w-3.5" />
                         Open file
                       </a>
+                      <button
+                        type="button"
+                        onClick={() => renameFile(file)}
+                        disabled={rename.isPending}
+                        className="flex h-9 w-full items-center gap-2 px-2.5 text-xs text-[#30363d] hover:bg-[#f5f5f5] disabled:text-gray-400"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        Rename
+                      </button>
                       <button
                         type="button"
                         onClick={() => deleteFile(file)}

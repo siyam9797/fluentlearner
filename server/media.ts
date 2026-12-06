@@ -1,6 +1,8 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { eq, sql } from "drizzle-orm";
 import { ENV } from "./_core/env";
+import { cleanFileName } from "./storage";
 import { getDb } from "./db";
 import {
   appUsers,
@@ -211,4 +213,91 @@ export async function deleteMediaFile(value: string) {
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
+}
+
+/** Columns that hold exactly one file's address. */
+const URL_COLUMNS = [
+  courses.imageUrl,
+  courses.instructorPhoto,
+  courses.videoUrl,
+  successStories.imageUrl,
+  successStories.thumbnailUrl,
+  paymentSettings.iconUrl,
+  paymentSettings.qrCodeUrl,
+  enrollments.paymentScreenshotUrl,
+  learningResources.fileUrl,
+  appUsers.avatarUrl,
+  siteSettings.settingValue,
+  mockSections.imageUrl,
+  mockSections.audioUrl,
+  mockAnswers.audioUrl,
+  mockQuestions.audioUrl,
+];
+
+/** Rich text that holds pictures: passages, tasks and question layouts. */
+const RICH_TEXT_COLUMNS = [mockSections.content, mockSections.questionLayout];
+
+/**
+ * Renames a file in its own folder and points everything that used it at the new name.
+ * The extension stays, and an existing file is never overwritten.
+ */
+export async function renameMediaFile(value: string, requestedName: string) {
+  const key = safeMediaKey(value);
+  const folder = path.posix.dirname(key);
+  const oldName = path.posix.basename(key);
+  const oldExtension = path.posix.extname(oldName).slice(1);
+  const typed = requestedName
+    .trim()
+    .replace(new RegExp(`\\.${oldExtension}$`, "i"), "");
+  if (!typed.replace(/[^a-zA-Z0-9]/g, ""))
+    throw new Error("Enter a file name.");
+  const { base } = cleanFileName(`${typed}.${oldExtension}`, oldExtension);
+  const newName = `${base}.${oldExtension.toLowerCase()}`;
+  if (newName === oldName) return { key, url: publicUrl(key), name: oldName };
+
+  const newKey = folder === "." ? newName : `${folder}/${newName}`;
+  const root = path.resolve(ENV.uploadDir);
+  const from = path.resolve(root, key);
+  const to = path.resolve(root, newKey);
+  if (
+    !from.startsWith(`${root}${path.sep}`) ||
+    !to.startsWith(`${root}${path.sep}`)
+  )
+    throw new Error("Invalid media path");
+  if (await fs.stat(to).catch(() => null))
+    throw new Error(`A file named “${newName}” already exists.`);
+  await fs.stat(from).catch(() => {
+    throw new Error("That file no longer exists.");
+  });
+
+  const oldUrl = publicUrl(key);
+  const newUrl = publicUrl(newKey);
+  const db = await getDb();
+  const moveFile = async () => {
+    // A hard link fails if the name is taken, so a file can never be overwritten.
+    await fs.link(from, to);
+    await fs.unlink(from);
+  };
+  if (!db) {
+    await moveFile();
+    return { key: newKey, url: newUrl, name: newName };
+  }
+  await db.transaction(async tx => {
+    for (const column of URL_COLUMNS)
+      await tx
+        .update(column.table)
+        .set({ [column.name]: newUrl })
+        .where(eq(column, oldUrl));
+    for (const column of RICH_TEXT_COLUMNS)
+      // The address is followed by a closing quote (escaped inside a question layout's JSON).
+      for (const ending of ['"', '\\"'])
+        await tx
+          .update(column.table)
+          .set({
+            [column.name]: sql`REPLACE(${column}, ${oldUrl + ending}, ${newUrl + ending})`,
+          })
+          .where(sql`INSTR(${column}, ${oldUrl + ending}) > 0`);
+    await moveFile();
+  });
+  return { key: newKey, url: newUrl, name: newName };
 }

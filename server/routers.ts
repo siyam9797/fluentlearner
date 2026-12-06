@@ -102,7 +102,7 @@ import {
   usersRouter,
 } from "./mockRouters";
 import * as mock from "./mockDb";
-import { deleteMediaFile, listMediaFiles } from "./media";
+import { deleteMediaFile, listMediaFiles, renameMediaFile } from "./media";
 
 /** Window for counting failed sign-ins and password checks. */
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
@@ -803,6 +803,21 @@ export const appRouter = router({
             message: "This file is larger than the allowed limit.",
           });
         return storagePutNamed(categories.folder, input.filename, buffer);
+      }),
+    rename: contentManagerProcedure
+      .input(
+        z.object({ key: z.string().min(1), name: z.string().min(1).max(120) })
+      )
+      .mutation(async ({ input }) => {
+        try {
+          return await renameMediaFile(input.key, input.name);
+        } catch (error) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message:
+              error instanceof Error ? error.message : "Could not rename file",
+          });
+        }
       }),
     delete: contentManagerProcedure
       .input(z.object({ key: z.string().min(1) }))
