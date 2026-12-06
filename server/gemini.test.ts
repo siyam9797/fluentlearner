@@ -94,3 +94,44 @@ describe("Gemini client", () => {
     ).rejects.toBeInstanceOf(GeminiError);
   });
 });
+
+describe("generateGeminiJson retries", () => {
+  const ok = () =>
+    new Response(
+      JSON.stringify({
+        candidates: [{ content: { parts: [{ text: '{"a":1}' }] } }],
+      }),
+      { status: 200 }
+    );
+  const call = (fetcher: typeof fetch, retries?: number) =>
+    generateGeminiJson({
+      apiKey: "k",
+      model: "m",
+      system: "s",
+      parts: [{ type: "text", text: "t" }],
+      fetcher,
+      retries,
+      retryDelayMs: 1,
+    });
+
+  it("tries again after a 503", async () => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("{}", { status: 503 }))
+      .mockResolvedValueOnce(ok());
+    expect((await call(fetcher as any)).json).toEqual({ a: 1 });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not retry a usage limit", async () => {
+    const fetcher = vi.fn().mockResolvedValue(new Response("{}", { status: 429 }));
+    await expect(call(fetcher as any)).rejects.toThrow(/limit/);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives up after the retries", async () => {
+    const fetcher = vi.fn().mockResolvedValue(new Response("{}", { status: 503 }));
+    await expect(call(fetcher as any, 1)).rejects.toThrow(/503/);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+});

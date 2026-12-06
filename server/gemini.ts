@@ -21,7 +21,8 @@ async function request(
   apiKey: string,
   path: string,
   init: RequestInit = {},
-  fetcher: Fetcher = fetch
+  fetcher: Fetcher = fetch,
+  timeoutMs = 120_000
 ) {
   const response = await fetcher(`${BASE}/${path}`, {
     ...init,
@@ -30,7 +31,7 @@ async function request(
       "content-type": "application/json",
       ...init.headers,
     },
-    signal: AbortSignal.timeout(120_000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   const body = await response.json().catch(() => null);
   if (!response.ok) {
@@ -88,6 +89,16 @@ export function defaultGeminiModel(models: string[]) {
   return models.find(name => modelRank(name) >= 0) ?? models[0] ?? null;
 }
 
+/** Temporary trouble on Google's side: worth another try. */
+function isTemporary(error: unknown) {
+  if (error instanceof GeminiError)
+    return error.status !== undefined && error.status >= 500;
+  return (
+    error instanceof Error &&
+    (error.name === "TimeoutError" || error.name === "AbortError")
+  );
+}
+
 export type JsonSchema = Record<string, unknown>;
 
 /** One request that must answer in JSON; returns the parsed JSON and the model used. */
@@ -98,8 +109,35 @@ export async function generateGeminiJson(options: {
   parts: Part[];
   schema?: JsonSchema;
   fetcher?: Fetcher;
+  /** Extra tries after a timeout or a 5xx answer. */
+  retries?: number;
+  retryDelayMs?: number;
 }) {
-  const body = await request(
+  const retries = options.retries ?? 2;
+  let body: Record<string, any> | undefined;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      body = await send(options);
+      break;
+    } catch (error) {
+      if (attempt >= retries || !isTemporary(error)) throw error;
+      await new Promise(resolve =>
+        setTimeout(resolve, (options.retryDelayMs ?? 3000) * (attempt + 1))
+      );
+    }
+  }
+  return finish(body, options.model);
+}
+
+function send(options: {
+  apiKey: string;
+  model: string;
+  system: string;
+  parts: Part[];
+  schema?: JsonSchema;
+  fetcher?: Fetcher;
+}) {
+  return request(
     options.apiKey,
     `models/${encodeURIComponent(options.model)}:generateContent`,
     {
@@ -123,8 +161,12 @@ export async function generateGeminiJson(options: {
         },
       }),
     },
-    options.fetcher
+    options.fetcher,
+    90_000
   );
+}
+
+function finish(body: Record<string, any>, model: string) {
   const blocked = body.promptFeedback?.blockReason;
   if (blocked) throw new GeminiError("Gemini declined to mark this attempt.");
   const candidate = body.candidates?.[0];
@@ -137,7 +179,7 @@ export async function generateGeminiJson(options: {
   try {
     return {
       json: JSON.parse(text) as unknown,
-      model: String(body.modelVersion ?? options.model),
+      model: String(body.modelVersion ?? model),
     };
   } catch {
     throw new GeminiError("Gemini returned an unreadable result.");
