@@ -767,3 +767,37 @@ Area
     expect(group.instruction).toContain("**NO MORE THAN TWO WORDS**");
   });
 });
+
+describe("complete the diagram", () => {
+  it("is a written diagram with one question per number", () => {
+    const result = parsePastedQuestions(`Questions 23-25
+Practice this section only
+Complete the diagram below.
+
+Write ONE WORD AND/OR A NUMBER for each answer.
+
+Global Satellite
+Meteorological station information is analysed
+Float dropped into ocean and
+23
+by satellite
+Average distance travelled:
+24
+Float records changes in salinity and
+25
+23
+24
+25`);
+    if ("error" in result) throw new Error(result.error);
+    expect(result.count).toBe(3);
+    const group = result.groups[0] as {
+      type: string;
+      instruction: string;
+      questions: { prompt: string; options: string[] }[];
+    };
+    expect(group.type).toBe("diagram_labeling");
+    expect(group.questions).toHaveLength(3);
+    expect(group.instruction).toContain("Complete the diagram below.");
+    expect(group.instruction).toContain("**ONE WORD AND/OR A NUMBER**");
+  });
+});

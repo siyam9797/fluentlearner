@@ -211,6 +211,10 @@ const unsupported = (line: string): PasteResult => ({
 /** The type of a question set that isn't a completion task, from its instructions. */
 function fieldType(lines: string[]): MockQuestionType | null {
   const all = lines.join("\n");
+  // "Complete the diagram below": answered by writing words next to the numbers on the image.
+  const picture = /^complete the (map|plan|diagram)s?\b/im.exec(all);
+  if (picture)
+    return `${picture[1].toLowerCase()}_labeling` as MockQuestionType;
   // A completion task with a word box is not a matching set.
   if (lines.some(line => /^complete the /i.test(line))) return null;
   // "Which section contains…?": the answers are the passage's paragraph letters.
@@ -335,7 +339,7 @@ function parseWrittenLabeling(
   if (/\bA\s*(?:-|–|—|to)\s*[B-Z]\b/.test(all) || !WORD_LIMIT.test(all))
     return null;
   const instruction = lines.filter(line =>
-    /^(label|choose|write|use)\b/i.test(line)
+    /^(label|complete|choose|write|use)\b/i.test(line)
   );
   // The run of numbers 1, 2, 3… (or 12, 13, 14…) printed on the image or in the answer boxes.
   const tokens = (all.match(/(?<![\w.])\d{1,2}(?![\w])/g) ?? []).map(Number);
