@@ -702,8 +702,8 @@ function LabelingGroup({
   const options = questions[0].options ?? [];
   const letters = options.map((_, index) => optionLetter(index));
 
-  // Reading diagrams: the image, then a written answer for each numbered label.
-  if (questions[0].type === "diagram_labeling" && !options.length) {
+  // Written answers: the image, then a box for each numbered label.
+  if (!options.length) {
     return (
       <div>
         {questions[0].instruction && (

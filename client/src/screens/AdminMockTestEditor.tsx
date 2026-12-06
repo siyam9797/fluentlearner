@@ -1184,8 +1184,13 @@ function MatchingGroupEditor({
   const key = (index: number) => optionKey(first.type, index);
   const diagram = first.type === "diagram_labeling";
   const options = first.options;
-  // Reading diagrams: students write words from the passage, so there is no option list.
-  const written = diagram && options.length === 0;
+  // A map, plan or diagram can be answered with written words instead of letters: no option list.
+  const written = labeling && options.length === 0;
+  const useLetters = () =>
+    setOptions(
+      lettersOnly ? mapLetters(6) : Array.from({ length: 4 }, () => ""),
+      true
+    );
   const setOptions = (next: string[], resetAnswers = false) =>
     onChange(
       questions.map(question => ({
@@ -1237,11 +1242,22 @@ function MatchingGroupEditor({
           {media}
           <div className="space-y-2">
             <span className="block text-sm font-medium text-gray-700">
-              Correct answer for each number on the diagram
+              Correct answer for each number on the image
             </span>
             <span className="block text-xs text-[#747d87]">
-              Students type a word from the passage. Separate alternative
-              answers with “/”, e.g. cover / lid.
+              Students type the word or words. Separate alternative answers with
+              “/”, e.g. cover / lid.{" "}
+              <button
+                type="button"
+                className="font-medium text-red-600 hover:underline"
+                onClick={() =>
+                  confirm(
+                    "Switch to letters? The answers you typed will be cleared."
+                  ) && useLetters()
+                }
+              >
+                Use letters instead
+              </button>
             </span>
             <SortableList
               className="space-y-2"
@@ -1320,6 +1336,19 @@ function MatchingGroupEditor({
         <div className="grid gap-5 md:grid-cols-2">
           <div className="space-y-4">
             {labeling && media}
+            {labeling && (
+              <button
+                type="button"
+                className="text-sm font-medium text-red-600 hover:underline"
+                onClick={() =>
+                  confirm(
+                    "Students will write words instead of choosing letters. The letters and answers you set will be cleared."
+                  ) && setOptions([], true)
+                }
+              >
+                Students write words instead of choosing letters
+              </button>
+            )}
             {lettersOnly ? (
               <Field
                 label={words?.options ?? "Letters on the image"}
@@ -2644,6 +2673,7 @@ function validate(settings: Settings, sections: SectionDraft[]) {
       if (
         !q.prompt.trim() &&
         q.type !== "diagram_labeling" &&
+        !(GRID_LABELING_TYPES.includes(q.type) && !q.options.length) &&
         q.type !== "writing" &&
         !cueCardPart
       )
@@ -2653,8 +2683,10 @@ function validate(settings: Settings, sections: SectionDraft[]) {
         // Matching and labelling sets share one list that can be filled in later, so a draft
         // may leave it empty. A Reading diagram takes written answers and has no list.
         const laterList = isGroupedType(q.type) && !needsAnswers;
+        // A map, plan or diagram can take written answers, with no list of letters.
         const written =
-          settings.module === "reading" && q.type === "diagram_labeling";
+          GRID_LABELING_TYPES.includes(q.type) &&
+          q.options.filter(o => o.trim()).length === 0;
         if (
           q.options.filter(o => o.trim()).length < 2 &&
           !laterList &&

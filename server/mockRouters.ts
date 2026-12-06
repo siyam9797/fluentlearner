@@ -59,6 +59,8 @@ const questionInput = z
     question =>
       question.prompt.length > 0 ||
       question.type === "diagram_labeling" ||
+      question.type === "map_labeling" ||
+      question.type === "plan_labeling" ||
       question.type === "writing" ||
       question.type === "speaking",
     { message: "Every question needs a prompt", path: ["prompt"] }
@@ -540,7 +542,8 @@ function driveFile(fileUrl: string) {
   if (!link)
     throw new TRPCError({
       code: "BAD_REQUEST",
-      message: "Paste a Google Drive share link (drive.google.com or docs.google.com)",
+      message:
+        "Paste a Google Drive share link (drive.google.com or docs.google.com)",
     });
   // Students get files through the portal, which can pass on a file but not a folder or a form.
   if (link.kind === "folder" || link.kind === "forms")
@@ -584,7 +587,10 @@ export const learningResourcesRouter = router({
       const { fileUrl, ...data } = input.data;
       const current = await mock.getLearningResource(input.id);
       if (!current)
-        throw new TRPCError({ code: "NOT_FOUND", message: "Resource not found" });
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "Resource not found",
+        });
       // Resources from before Google Drive keep their uploaded file until it is replaced.
       const file =
         fileUrl === undefined || fileUrl === current.fileUrl

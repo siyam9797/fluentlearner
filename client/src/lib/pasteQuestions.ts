@@ -327,21 +327,29 @@ function parseMatching(all: string[]): PasteResult {
  * A diagram answered with words from the passage: the labels live in the picture, so the
  * text only tells how many numbered gaps there are. The questions are left empty.
  */
-function parseWrittenDiagram(lines: string[]): PasteResult | null {
+function parseWrittenLabeling(
+  lines: string[],
+  type: MockQuestionType
+): PasteResult | null {
   const all = lines.join("\n");
   if (/\bA\s*(?:-|–|—|to)\s*[B-Z]\b/.test(all) || !WORD_LIMIT.test(all))
     return null;
   const instruction = lines.filter(line =>
     /^(label|choose|write|use)\b/i.test(line)
   );
+  // The run of numbers 1, 2, 3… (or 12, 13, 14…) printed on the image or in the answer boxes.
+  const tokens = (all.match(/(?<![\w.])\d{1,2}(?![\w])/g) ?? []).map(Number);
   let last = 0;
-  for (const token of all.match(/(?<![\w.])\d{1,2}(?![\w])/g) ?? [])
-    if (Number(token) === last + 1) last += 1;
+  for (const first of new Set(tokens)) {
+    let length = 0;
+    for (const token of tokens) if (token === first + length) length += 1;
+    if (length > last) last = length;
+  }
   if (!last) return null;
   return {
     groups: [
       {
-        type: "diagram_labeling",
+        type,
         instruction: instruction
           .map(line => line.replace(WORD_LIMIT, "**$1**"))
           .join("\n\n"),
@@ -357,8 +365,8 @@ function parseWrittenDiagram(lines: string[]): PasteResult | null {
 }
 
 function parseFields(lines: string[], type: MockQuestionType): PasteResult {
-  if (type === "diagram_labeling") {
-    const written = parseWrittenDiagram(lines);
+  if (type.endsWith("_labeling") && type !== "visual_labeling") {
+    const written = parseWrittenLabeling(lines, type);
     if (written) return written;
   }
   const span = Math.max(1, choiceSelectionCount(type));

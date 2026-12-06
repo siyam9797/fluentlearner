@@ -732,3 +732,38 @@ Drag an option into a blank, or click an option and then a blank.`);
     expect(group.questions[0]!.options).toHaveLength(4);
   });
 });
+
+describe("plan labelling with written answers", () => {
+  it("makes one empty plan_labeling question per numbered gap", () => {
+    const result = parsePastedQuestions(`Questions 12-14
+Practice this section only
+Label the plan below.
+
+Write NO MORE THAN TWO WORDS for each answer.
+
+Agricultural Park
+Rare Breeds Section
+Grazing Area
+12
+Area
+Experimental Crops Area
+The 13
+Marsh
+14
+Area
+12
+13
+14`);
+    if ("error" in result) throw new Error(result.error);
+    expect(result.count).toBe(3);
+    const group = result.groups[0] as {
+      type: string;
+      questions: { prompt: string; options: string[] }[];
+      instruction: string;
+    };
+    expect(group.type).toBe("plan_labeling");
+    expect(group.questions).toHaveLength(3);
+    expect(group.questions[0]).toEqual({ prompt: "", options: [] });
+    expect(group.instruction).toContain("**NO MORE THAN TWO WORDS**");
+  });
+});
