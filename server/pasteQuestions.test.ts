@@ -531,3 +531,55 @@ Drag an option into a blank, or click an option and then a blank.`);
     expect(group.questions[0]!.options).toHaveLength(5);
   });
 });
+
+describe("letters A, B or C next to items", () => {
+  const text = `Questions 21-23
+Practice this section only
+Complete the notes below.
+
+Write ONE WORD ONLY for each answer.
+
+What Hazel should analyse about items in newspapers:
+
+what 21 
+ the item is on
+the writer’s main 22 
+the 23 
+ the writer may make about the reader
+Questions 24-25
+Practice this section only
+What does Hazel decide to do about each of the following types of articles?
+
+Write the correct letter, A, B or C, next to Questions
+
+Types of articles
+
+• national news item
+24
+Drop answer here
+• editorial
+25
+Drop answer here`;
+
+  it("keeps notes items apart and reads the matching set", () => {
+    const result = parsePastedQuestions(text);
+    if ("error" in result) throw new Error(result.error);
+    expect(result.count).toBe(5);
+    const notes = result.groups[0] as { html: string };
+    expect(notes.html).toContain(
+      "main <span data-answer-box>[[0]]</span></p><p>the <span"
+    );
+    const matching = result.groups[1] as {
+      type: string;
+      questions: { prompt: string; options: string[] }[];
+      instruction: string;
+    };
+    expect(matching.type).toBe("matching");
+    expect(matching.questions.map(question => question.prompt)).toEqual([
+      "national news item",
+      "editorial",
+    ]);
+    expect(matching.questions[0]!.options).toHaveLength(3);
+    expect(matching.instruction).toContain("**Types of articles**");
+  });
+});

@@ -166,6 +166,8 @@ function parseCompletion(all: string[]): PasteResult {
         !next ||
         TASKS.some(([pattern]) => pattern.test(next)) ||
         RANGE.test(next) ||
+        // "the 26" alone on a line is the start of the next item, not the end of this sentence.
+        /^(the|a|an|any|some|what|which)\s+\d{1,2}\s*[._…]*$/i.test(next) ||
         // A new line of notes starts with its label: "4000 BC: …", "17th century: …".
         /^[A-Z0-9][^:]{0,40}:(\s|$)/.test(next)
       ) {
@@ -231,6 +233,12 @@ function fieldType(lines: string[]): MockQuestionType | null {
   if (/^YES\s+if\b/m.test(all)) return "ynng";
   if (/^do the following statements agree/im.test(all))
     return /claims|views|\bYES\b/.test(all) ? "ynng" : "tfng";
+  // Items with a drop slot that take a letter ("Write the correct letter, A, B or C…").
+  if (
+    /^drop answer here$/im.test(all) &&
+    /^write the correct letter/im.test(all)
+  )
+    return "matching";
   return null;
 }
 
@@ -278,7 +286,10 @@ function parseMatching(all: string[]): PasteResult {
 
   if (!questions.length)
     return { error: "No numbered questions found in the matching set." };
-  const range = /\bA\s*(?:-|–|—|to)\s*([B-Z])\b/.exec(instruction.join(" "));
+  const text = instruction.join(" ");
+  const range =
+    /\bA\s*(?:-|–|—|to)\s*([B-Z])\b/.exec(text) ??
+    /\bA,\s*B(?:,\s*[C-Z])*,?\s*or\s*([C-Z])\b/.exec(text);
   // Options that couldn't be copied are left empty, to be typed in the editor.
   const length = Math.max(
     box.length,
