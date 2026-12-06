@@ -108,6 +108,18 @@ function parseCompletion(all: string[]): PasteResult {
       continue;
     }
 
+    // Short-answer questions start with their number and have no printed gap.
+    const asked =
+      group.type === "short_answers"
+        ? /^(\d{1,2})[.)]?\s+(\S.*)$/.exec(line)
+        : null;
+    if (asked && (expected === null || Number(asked[1]) === expected)) {
+      expected = Number(asked[1]) + 1;
+      group.count += 1;
+      group.blocks.push(`<p>${escapeHtml(asked[2]!)} ${BOX}</p>`);
+      continue;
+    }
+
     // Join the pieces a sentence was split into around its answer fields.
     let rest = line;
     let html = "";

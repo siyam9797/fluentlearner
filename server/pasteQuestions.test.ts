@@ -213,3 +213,24 @@ A\tB\tC\tD\tE\tF\tG\tH\tI\tJ
     );
   });
 });
+
+describe("short answer questions", () => {
+  it("adds an answer box after each numbered question", () => {
+    const result = parsePastedQuestions(`Answer the questions below.
+
+Choose NO MORE THAN TWO WORDS from the passage for each answer.
+
+11 What type of mineral were the Dolaucothi mines in Wales built to extract?
+12 In addition to the patron, whose name might be carved onto a tunnel?
+13 What part of Seleuceia Pieria was the Çevlik tunnel built to protect?`);
+    if ("error" in result) throw new Error(result.error);
+    expect(result.count).toBe(3);
+    const group = result.groups[0]!;
+    expect(group.type).toBe("short_answers");
+    const html = (group as { html: string }).html;
+    expect(html).toContain(
+      "<p>What type of mineral were the Dolaucothi mines in Wales built to extract? <span data-answer-box>[[0]]</span></p>"
+    );
+    expect(html).not.toContain("11 What");
+  });
+});

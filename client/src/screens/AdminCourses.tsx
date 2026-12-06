@@ -1613,7 +1613,9 @@ export default function AdminCourses({
                   )}
 
                   {/* Save Button */}
-                  <div className="mt-0 flex gap-2 pt-8">
+                  <div
+                    className={`mt-0 flex gap-2 pt-8 ${editingId ? "md:pl-[240px] lg:pl-[256px]" : ""}`}
+                  >
                     <Button
                       onClick={handleSave}
                       disabled={
