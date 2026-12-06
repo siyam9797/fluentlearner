@@ -583,3 +583,69 @@ Drop answer here`;
     expect(matching.instruction).toContain("**Types of articles**");
   });
 });
+
+describe("choice questions copied without their instruction", () => {
+  it("reads numbered questions with lettered options and keeps the title", () => {
+    const result =
+      parsePastedQuestions(`Information on company volunteering projects
+
+11 How much time for volunteering does the company allow per employee?
+A
+
+two hours per week
+B
+
+one day per month
+C
+
+8 hours per year
+12 In feedback almost all employees said that volunteering improved their
+A
+
+chances of promotion.
+B
+
+job satisfaction.
+C
+
+relationships with colleagues.
+Questions 13-14
+Practice this section only
+Choose TWO letters, A-E.
+
+13 14 What TWO things are mentioned about the participants?
+A
+
+They were all over 70.
+B
+
+They never used their computer.
+C
+
+Their phones were old-fashioned.
+D
+
+They only used phones for calls.
+E
+
+They showed little interest.`);
+    if ("error" in result) throw new Error(result.error);
+    expect(result.count).toBe(4);
+    const first = result.groups[0] as {
+      type: string;
+      instruction: string;
+      questions: { prompt: string; options: string[] }[];
+    };
+    expect(first.type).toBe("one_choice");
+    expect(first.instruction).toContain(
+      "Information on company volunteering projects"
+    );
+    expect(first.questions).toHaveLength(2);
+    expect(first.questions[0]!.options).toEqual([
+      "two hours per week",
+      "one day per month",
+      "8 hours per year",
+    ]);
+    expect(result.groups[1]!.type).toBe("two_choices");
+  });
+});

@@ -239,6 +239,9 @@ function fieldType(lines: string[]): MockQuestionType | null {
     /^write the correct letter/im.test(all)
   )
     return "matching";
+  // No instruction was copied, but numbered questions each with lettered options are choices.
+  if (/^\d{1,2}\s+\S/m.test(all) && /^A$/m.test(all) && /^B$/m.test(all))
+    return "one_choice";
   return null;
 }
 
