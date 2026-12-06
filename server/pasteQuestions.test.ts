@@ -274,3 +274,90 @@ handholds and footholds used for 6
     expect(group.instruction).toContain("**ONE WORD ONLY**");
   });
 });
+
+describe("sentence endings, summary and choice sets in one paste", () => {
+  const text = `Questions 27-29
+Practice this section only
+Complete each sentence with the correct ending, A-F, below.
+
+Write the correct letter, A-F.
+
+• In fairy tales, details of the plot
+27
+Drop answer here
+• Insights into the development of fairy tales
+28
+Drop answer here
+• All the fairy tales analysed by Tehrani
+29
+Drop answer here
+Drag an option into a blank, or click an option and then a blank.
+Questions 30-31
+Practice this section only
+Complete the summary using the list of words, A-I, below.
+
+Write the correct letter, A-I.
+
+Phylogenetic analysis of Little Red Riding Hood
+
+Tehrani used techniques to find out if 
+30
+Drop answer here
+ existed among 58 stories. He found that some 
+31
+Drop answer here
+ changed over time.
+Questions 32-33
+Practice this section only
+Choose the correct letter, A, B, C or D.
+
+Write the correct letter.
+
+32 What method did Tehrani use?
+A
+
+He compared oral and written forms.
+B
+
+He looked at many forms of one story.
+C
+
+He looked at unrelated stories.
+D
+
+He contrasted fairy tales with living creatures.
+33 Why does Tehrani refer to Chinese tales?
+A
+
+to show a theory is incorrect
+B
+
+to suggest crime is global
+C
+
+to imply all tales have one meaning
+D
+
+to add more evidence`;
+
+  it("reads all three sets", () => {
+    const result = parsePastedQuestions(text);
+    if ("error" in result) throw new Error(result.error);
+    expect(result.count).toBe(7);
+    expect(result.groups.map(group => group.type)).toEqual([
+      "matching_sentence_endings",
+      "summary_completion",
+      "one_choice",
+    ]);
+    const endings = result.groups[0] as {
+      questions: { prompt: string; options: string[] }[];
+    };
+    expect(endings.questions[0]!.prompt).toBe(
+      "In fairy tales, details of the plot"
+    );
+    expect(endings.questions[0]!.options).toHaveLength(6);
+    const summary = result.groups[1] as { html: string; instruction: string };
+    expect(summary.html.startsWith("<h3>Phylogenetic")).toBe(true);
+    expect(summary.instruction).toContain("Write the correct letter, A-I.");
+  });
+});

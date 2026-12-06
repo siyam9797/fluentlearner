@@ -36,7 +36,7 @@ const TASKS: [RegExp, MockQuestionType][] = [
 
 const RANGE = /^questions?\s+\d+(\s*(-|–|—|and|to)\s*\d+)?\s*:?$/i;
 const INSTRUCTION =
-  /^(write|choose|use)\b.*\b(answers?|words?|numbers?|passage|gaps?)\b/i;
+  /^(write|choose|use)\b.*\b(answers?|words?|numbers?|passage|gaps?|letters?)\b/i;
 const UNSUPPORTED =
   /^complete\b.*\bfrom the box\b|^choose\b.*\bfrom the box below\b.*\bgaps?\b/i;
 const MATCHING =
@@ -187,6 +187,9 @@ function fieldType(lines: string[]): MockQuestionType | null {
   // "Which section contains…?": the answers are the passage's paragraph letters.
   if (/\bwhich (paragraph|section) contains\b/i.test(all))
     return "matching_information";
+  // "Complete each sentence with the correct ending, A-F": the endings are a lettered list.
+  if (/^complete each sentence with the correct ending/im.test(all))
+    return "matching";
   // Before the choices: "Choose THREE answers from the box" is matching.
   if (MATCHING.test(all)) return "matching";
   const choose = /^choose (two|three|four|five) (letters|answers)/im.exec(all);
@@ -254,7 +257,9 @@ function parseMatching(all: string[]): PasteResult {
   return {
     groups: [
       {
-        type: "matching",
+        type: /\bcorrect ending\b/i.test(instruction.join(" "))
+          ? "matching_sentence_endings"
+          : "matching",
         // Headings of the box and of the list (no closing punctuation) are bold.
         instruction: instruction
           .map(line => (slotted && !/[?.:]$/.test(line) ? `**${line}**` : line))
