@@ -222,7 +222,12 @@ function fieldType(lines: string[]): MockQuestionType | null {
   // Before the choices: "Choose THREE answers from the box" is matching.
   if (MATCHING.test(all)) return "matching";
   // "Write the correct letter, A, B, C or D." is the same as "Choose the correct letter".
-  if (/^write the correct letter,?\s*A,\s*B,/im.test(all)) return "one_choice";
+  // Items with a drop slot are matched from a list instead, so they are not this.
+  if (
+    /^write the correct letter,?\s*A,\s*B,/im.test(all) &&
+    !/^drop answer here$/im.test(all)
+  )
+    return "one_choice";
   const choose = /^choose (two|three|four|five) (letters|answers)/im.exec(all);
   if (choose) return `${choose[1].toLowerCase()}_choices` as MockQuestionType;
   if (/^choose the correct (letter|answer)/im.test(all)) return "one_choice";

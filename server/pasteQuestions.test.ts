@@ -701,3 +701,34 @@ ceramics.`);
     expect(group.instruction).not.toContain("27 June");
   });
 });
+
+describe("letters A, B, C or D next to items with a drop slot", () => {
+  it("is a matching set, not a choice set", () => {
+    const result = parsePastedQuestions(`Questions 16-17
+Practice this section only
+Which dolphin does Alice make each of the following comments about?
+
+Write the correct letter, A, B, C or D, next to questions
+
+Dolphins
+
+Comments
+
+• It has not been seen this year.
+16
+Drop answer here
+• It is photographed more than the others.
+17
+Drop answer here
+Drag an option into a blank, or click an option and then a blank.`);
+    if ("error" in result) throw new Error(result.error);
+    expect(result.count).toBe(2);
+    const group = result.groups[0] as {
+      type: string;
+      questions: { prompt: string; options: string[] }[];
+    };
+    expect(group.type).toBe("matching");
+    expect(group.questions[0]!.prompt).toBe("It has not been seen this year.");
+    expect(group.questions[0]!.options).toHaveLength(4);
+  });
+});
