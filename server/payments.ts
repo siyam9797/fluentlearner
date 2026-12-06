@@ -22,6 +22,7 @@ import { notifyOwner } from "./_core/notification";
 import { sendMetaPurchase } from "./metaConversions";
 import { randomBytes, randomInt } from "node:crypto";
 import { hashPassword } from "./_core/password";
+import { coursePriceAt } from "../shared/coursePrice";
 import {
   createBkashPayment,
   executeBkashPayment,
@@ -112,14 +113,8 @@ async function prepareCheckout(input: CheckoutInput, method: string) {
     .limit(1);
   if (!course || !course.isActive)
     throw new Error("This course is not open for enrollment.");
-  // The offer price applies only while the offer runs; with no end time set, the original price does.
-  const offerRunning =
-    !!course.price &&
-    course.offerEndsAt !== null &&
-    course.offerEndsAt.getTime() > Date.now();
-  const amount = coursePriceAmount(
-    offerRunning ? course.price : course.originalPrice || course.price
-  );
+  // Special offer while it runs, then the regular discount, then the original price.
+  const amount = coursePriceAmount(coursePriceAt(course, Date.now()).price);
   if (!amount)
     throw new Error(
       "This course has no online price yet. Please contact us to enroll."

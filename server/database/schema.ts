@@ -81,7 +81,9 @@ export const courses = mysqlTable("courses", {
   originalPrice: varchar("originalPrice", { length: 50 }),
   /** Current/discounted price e.g. "৳8,500" */
   price: varchar("price", { length: 50 }),
-  /** When the offer price ends; the course page counts down to it */
+  /** Regular discount price: shown when no special offer is running, with the original struck through */
+  regularPrice: varchar("regularPrice", { length: 50 }),
+  /** When the special offer price ends; the course page counts down to it */
   offerEndsAt: timestamp("offerEndsAt"),
   /** Badge text e.g. "Most Popular", "New", "Trending" */
   badge: varchar("badge", { length: 50 }),

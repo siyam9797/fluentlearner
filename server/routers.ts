@@ -136,6 +136,7 @@ const courseInput = z.object({
   duration: z.string().optional().nullable(),
   originalPrice: z.string().optional().nullable(),
   price: z.string().optional().nullable(),
+  regularPrice: z.string().optional().nullable(),
   offerEndsAt: z.date().nullable().optional(),
   badge: z.string().optional().nullable(),
   badgeColor: z.string().optional().nullable(),

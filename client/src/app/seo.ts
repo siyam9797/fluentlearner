@@ -5,6 +5,7 @@
 import { V2_FIELDS } from "@/components/home-v2/content";
 import type { Course } from "@server/database/schema";
 import { coursePriceAmount } from "@server/payments";
+import { coursePriceAt } from "@shared/coursePrice";
 import { siteShareImagePath, SHARE_IMAGE_SETTING } from "@shared/shareImage";
 import type { Metadata } from "next";
 import { siteUrl } from "./siteUrl";
@@ -150,7 +151,7 @@ export function structuredData(
   const graph: (object | null)[] = [];
   if (course) {
     const coursePath = `/courses/${course.slug || course.id}`;
-    const amount = coursePriceAmount(course.price);
+    const amount = coursePriceAmount(coursePriceAt(course, Date.now()).price);
     graph.push(
       {
         "@type": "Course",

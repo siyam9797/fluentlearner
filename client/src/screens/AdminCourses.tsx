@@ -53,6 +53,7 @@ type CourseFormData = {
   duration: string;
   originalPrice: string;
   price: string;
+  regularPrice: string;
   /** datetime-local value in the admin's own time zone, "" for no countdown */
   offerEndsAt: string;
   badge: string;
@@ -88,6 +89,7 @@ const emptyCourse: CourseFormData = {
   duration: "",
   originalPrice: "",
   price: "",
+  regularPrice: "",
   offerEndsAt: "",
   badge: "",
   badgeColor: "bg-red-500",
@@ -395,6 +397,7 @@ export default function AdminCourses({
       duration: course.duration || "",
       originalPrice: course.originalPrice || "",
       price: course.price || "",
+      regularPrice: course.regularPrice || "",
       offerEndsAt: toLocalInput(course.offerEndsAt),
       badge: course.badge || "",
       badgeColor: course.badgeColor || "bg-red-500",
@@ -1034,10 +1037,10 @@ export default function AdminCourses({
 
                         {activeTab === "pricing" && (
                           <div className="space-y-6">
-                            <div className="grid gap-4 sm:grid-cols-3">
+                            <div className="grid gap-4 sm:grid-cols-2">
                               <Field
                                 label="Original price"
-                                hint="Crossed out during the offer; the price after it ends."
+                                hint="Crossed out whenever a discount is showing. Shown alone when there is no discount."
                               >
                                 <Input
                                   value={editingCourse.originalPrice}
@@ -1050,8 +1053,22 @@ export default function AdminCourses({
                                 />
                               </Field>
                               <Field
-                                label="Offer price"
-                                hint="Shown only while the offer runs. Needs an end time."
+                                label="Regular discount price"
+                                hint="Shown whenever there is no special offer running. No end date."
+                              >
+                                <Input
+                                  value={editingCourse.regularPrice}
+                                  onChange={e =>
+                                    patchCourse({
+                                      regularPrice: e.target.value,
+                                    })
+                                  }
+                                  placeholder="৳9,500"
+                                />
+                              </Field>
+                              <Field
+                                label="Special offer price"
+                                hint="Shown only while the special offer runs. Needs an end time."
                               >
                                 <Input
                                   value={editingCourse.price}
@@ -1062,8 +1079,8 @@ export default function AdminCourses({
                                 />
                               </Field>
                               <Field
-                                label="Offer ends"
-                                hint="The course page counts down to this. When it ends, the original price is shown."
+                                label="Special offer ends"
+                                hint="The course page counts down to this. After it, the regular discount is shown, or the original price if there is none."
                               >
                                 <Input
                                   type="datetime-local"

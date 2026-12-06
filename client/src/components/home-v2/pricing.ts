@@ -1,25 +1,14 @@
 import { useEffect, useState } from "react";
+import { type CoursePrices, coursePriceAt } from "@shared/coursePrice";
 
-type Priced = {
-  price: string | null;
-  originalPrice: string | null;
-  offerEndsAt?: Date | string | null;
-};
+type Priced = CoursePrices;
 
 /**
- * The price to show. While an offer runs: the offer price, with the regular price struck
- * through. After `offerEndsAt` passes: the regular price alone.
+ * The price to show. A running special offer wins; after `offerEndsAt` the regular discount
+ * is shown, or the original price alone when there is none.
  */
 export function pricingAt<T extends Priced>(course: T, now: number) {
-  const ends = course.offerEndsAt
-    ? new Date(course.offerEndsAt).getTime()
-    : null;
-  // The offer runs only until its end time; with none set, there is no offer.
-  const offerRunning = ends !== null && ends > now && !!course.price;
-  if (!offerRunning) {
-    return { price: course.originalPrice || course.price, originalPrice: null };
-  }
-  return { price: course.price, originalPrice: course.originalPrice };
+  return coursePriceAt(course, now);
 }
 
 /** Re-renders the moment an offer ends, so an open page switches to the regular price. */

@@ -29,6 +29,7 @@ export function useCourseCardsState(): {
       label: CATEGORY_LABELS[course.category] ?? "Course",
       category: course.category,
       price: course.price,
+      regularPrice: course.regularPrice,
       originalPrice: course.originalPrice,
       offerEndsAt: course.offerEndsAt,
       duration: course.duration,
