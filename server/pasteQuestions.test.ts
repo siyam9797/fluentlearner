@@ -1055,3 +1055,55 @@ Drag an option into a blank, or click an option and then a blank.`;
     expect(group.questions[0].options).toHaveLength(10);
   });
 });
+
+describe("sentences under only a word limit", () => {
+  const copied = `Questions 36-39
+Practice this section only
+Choose ONE OR TWO WORDS from Reading Passage 3 for each answer.
+
+A new headmaster who enlarges his office is using the office as a 36 
+The graduation ceremony in many universities is an important 37 
+The wig which judges wear in UK courts is a 38 
+The parents of students in a school are part of the headmaster's 39 `;
+
+  it("reads one sentence with one gap per line", () => {
+    const result = parsePastedQuestions(copied);
+    if ("error" in result) throw new Error(result.error);
+    expect(result.count).toBe(4);
+    const [group] = result.groups;
+    expect(group.type).toBe("sentence_completion");
+    expect(group.instruction).toContain("**ONE OR TWO WORDS**");
+    expect("html" in group && group.html.match(/<p>/g)).toHaveLength(4);
+  });
+});
+
+describe("statements completed with the best ending", () => {
+  const copied = `Questions 38-40
+Practice this section only
+Complete each of the following statements with the best ending from the box below.
+
+• It has been established that social tension increases significantly during ...
+38
+Drop answer here
+• Research has shown that a hamster’s bodyweight increases according to its exposure to
+39
+Drop answer here
+• Animals cope with changing weather because they are influenced by...
+40
+Drop answer here
+Drag an option into a blank, or click an option and then a blank.`;
+
+  it("reads matching sentence endings", () => {
+    const result = parsePastedQuestions(copied);
+    if ("error" in result) throw new Error(result.error);
+    expect(result.count).toBe(3);
+    const [group] = result.groups;
+    expect(group.type).toBe("matching_sentence_endings");
+    expect(group.instruction).toBe(
+      "Complete each of the following statements with the best ending from the box below."
+    );
+    expect("questions" in group && group.questions[1].prompt).toBe(
+      "Research has shown that a hamster’s bodyweight increases according to its exposure to"
+    );
+  });
+});

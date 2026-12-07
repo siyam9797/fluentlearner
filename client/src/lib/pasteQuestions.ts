@@ -49,11 +49,11 @@ const UNSUPPORTED =
 const MATCHING =
   /^(match\b|classify\b|look at the following)|\banswers? from the box\b|\bmatch each\b|\bbox below gives a list\b|\bby choosing the correct responses?\b/im;
 const SENTENCE_ENDINGS =
-  /\bcorrect ending\b|\blist of (phrases|endings)\b.*\bcomplete\b.*\bsentences?\b/i;
+  /\b(correct|best) endings?\b|\blist of (phrases|endings)\b.*\bcomplete\b.*\bsentences?\b/i;
 /** Lines the source page adds around the questions. */
 const NOISE = /^(practice this section only|drag an option\b.*)$/i;
 const WORD_LIMIT =
-  /(NO MORE THAN [A-Z]+ WORDS?(?: AND\/OR A NUMBER)?|ONE WORD(?: AND\/OR A NUMBER| ONLY)?)/;
+  /(NO MORE THAN [A-Z]+ WORDS?(?: AND\/OR A NUMBER)?|ONE OR TWO WORDS(?: AND\/OR A NUMBER)?|ONE WORD(?: AND\/OR A NUMBER| ONLY)?)/;
 /** A question number ending a line, possibly followed by the dots of a printed gap. */
 const BLANK = /(^|[\s(£$€])(\d{1,2})\s*[._…]*\s*$/;
 const BOX = "<span data-answer-box>[[0]]</span>";
@@ -104,6 +104,21 @@ function parseCompletion(all: string[]): PasteResult {
         count: 0,
         blocks: [],
         titled: false,
+        words: [],
+      });
+      continue;
+    }
+    // No "Complete the…" line, only "Choose ONE OR TWO WORDS…": sentences with a gap each.
+    if (!groups.length && INSTRUCTION.test(line) && WORD_LIMIT.test(line)) {
+      const numbered = lines
+        .slice(index + 1)
+        .some(next => /^\d{1,2}[.)]?\s+.*\?$/.test(next));
+      groups.push({
+        type: numbered ? "short_answers" : "sentence_completion",
+        instruction: line.replace(WORD_LIMIT, "**$1**"),
+        count: 0,
+        blocks: [],
+        titled: true,
         words: [],
       });
       continue;
@@ -182,6 +197,10 @@ function parseCompletion(all: string[]): PasteResult {
         !next ||
         TASKS.some(([pattern]) => pattern.test(next)) ||
         RANGE.test(next) ||
+        // The next sentence, with its own gap: this one just ended without a full stop.
+        (group.type === "sentence_completion" &&
+          /^[A-Z]/.test(next) &&
+          Number(BLANK.exec(next)?.[2]) === expected) ||
         // "the 26" alone on a line is the start of the next item, not the end of this sentence.
         /^(the|a|an|any|some|what|which)\s+\d{1,2}\s*[._…]*$/i.test(next) ||
         // A new line of notes starts with its label: "4000 BC: …", "17th century: …".
@@ -628,6 +647,7 @@ export function parsePastedQuestions(text: string): PasteResult {
 /** The wording the real paper prints in bold: "TWO", "A, B or C", "A-D". */
 const EXAM_BOLD = [
   /NO MORE THAN [A-Z]+ WORDS?(?: AND\/OR A NUMBER)?/,
+  /ONE OR TWO WORDS(?: AND\/OR A NUMBER)?/,
   /ONE WORD(?: AND\/OR A NUMBER| ONLY)/,
   /\b(?:ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN)\b/,
   /(?<=\bletters?,? )[A-J](?:\s*[-–—]\s*[A-J]|(?:, [A-J])*,? or [A-J])\b/,
