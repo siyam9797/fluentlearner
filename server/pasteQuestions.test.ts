@@ -801,3 +801,36 @@ Float records changes in salinity and
     expect(group.instruction).toContain("**ONE WORD AND/OR A NUMBER**");
   });
 });
+
+describe("classification sets", () => {
+  const list = `A. Medieval Warm Period
+
+B. Little Ice Age
+
+C. Modern Warm Period
+
+A B C
+23 Many Europeans started farming abroad.
+24 The cutting down of trees began to affect the climate.
+25 Europeans discovered other lands.
+26 Changes took place in fishing patterns.`;
+  const write = "Write the correct letter A, B or C in boxes 23-26.";
+
+  it.each([
+    [
+      "Classify the …",
+      `Questions 23-26\nClassify the following events as occurring during the\n\n${write}\n\n${list}`,
+    ],
+    ["no instruction copied", list],
+  ])("reads it as matching: %s", (_, text) => {
+    const result = parsePastedQuestions(text);
+    if ("error" in result) throw new Error(result.error);
+    expect(result.count).toBe(4);
+    const [group] = result.groups;
+    expect(group.type).toBe("matching");
+    expect("questions" in group && group.questions[0]).toEqual({
+      prompt: "Many Europeans started farming abroad.",
+      options: ["Medieval Warm Period", "Little Ice Age", "Modern Warm Period"],
+    });
+  });
+});

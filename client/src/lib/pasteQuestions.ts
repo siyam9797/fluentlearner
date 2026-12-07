@@ -46,7 +46,7 @@ const INSTRUCTION =
 const UNSUPPORTED =
   /^complete\b.*\bfrom the box\b|^choose\b.*\bfrom the box below\b.*\bgaps?\b/i;
 const MATCHING =
-  /^(match\b|look at the following)|\banswers? from the box\b|\bmatch each\b/im;
+  /^(match\b|classify\b|look at the following)|\banswers? from the box\b|\bmatch each\b/im;
 /** Lines the source page adds around the questions. */
 const NOISE = /^(practice this section only|drag an option\b.*)$/i;
 const WORD_LIMIT =
@@ -246,6 +246,13 @@ function fieldType(lines: string[]): MockQuestionType | null {
   if (
     /^drop answer here$/im.test(all) &&
     /^write the correct letter/im.test(all)
+  )
+    return "matching";
+  // A lettered list over a row of those letters ("A B C"): numbered statements to sort into it.
+  if (
+    /^A(\s+[B-J])+$/m.test(all) &&
+    /^A[.)]?\s+\S{2,}/m.test(all) &&
+    /^\d{1,2}[.)]?\s+\S/m.test(all)
   )
     return "matching";
   // No instruction was copied, but numbered questions each with lettered options are choices.
