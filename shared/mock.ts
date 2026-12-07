@@ -571,6 +571,31 @@ export const PAPER_LAYOUT: Record<
   ],
 };
 
+/**
+ * Most questions one part or passage may hold. Listening is 10 each. A Reading passage is usually
+ * 13, 13 then 14, but some papers differ (13, 14, 13), so any passage takes up to 14.
+ */
+export function sectionCapacity(module: "listening" | "reading") {
+  return module === "listening" ? 10 : 14;
+}
+
+/**
+ * How many questions the part at `index` may hold, given how many each part has now:
+ * its own capacity, and never more than the paper's 40 in total.
+ */
+export function sectionLimit(
+  module: "listening" | "reading",
+  counts: number[],
+  index: number
+) {
+  const total = PAPER_LAYOUT[module].at(-1)!.to;
+  const elsewhere = counts.reduce(
+    (sum, count, at) => (at === index ? sum : sum + count),
+    0
+  );
+  return Math.max(0, Math.min(sectionCapacity(module), total - elsewhere));
+}
+
 /** "(a) large house" → ["a large house", "large house"] — Cambridge keys bracket optional words. */
 export function expandOptionalWords(answer: string): string[] {
   const match = /\(([^()]*)\)/.exec(answer);

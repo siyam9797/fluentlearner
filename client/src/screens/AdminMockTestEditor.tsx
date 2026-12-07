@@ -49,6 +49,8 @@ import {
   MODULE_LABELS,
   MODULE_QUESTION_TYPES,
   PAPER_LAYOUT,
+  sectionCapacity,
+  sectionLimit,
   QUESTION_TYPE_LABELS,
   READING_TYPE_INSTRUCTIONS,
   seriesModuleTitle,
@@ -328,12 +330,6 @@ const questionTotal = (questions: QuestionDraft[]) =>
       total + Math.max(1, choiceSelectionCount(question.type)),
     0
   );
-
-/** Most questions a part or passage holds, as on the paper: Listening 10 each, Reading 13, 13, 14. */
-function sectionLimit(module: "listening" | "reading", index: number) {
-  const part = PAPER_LAYOUT[module][index] ?? PAPER_LAYOUT[module].at(-1)!;
-  return part.to - part.from + 1;
-}
 
 /**
  * Question numbers run across parts, so a removed or resized question shifts the [[n]]
@@ -3170,7 +3166,11 @@ export default function AdminMockTestEditor() {
     const module = settings.module === "reading" ? "reading" : "listening";
     const builderTypes: readonly MockQuestionType[] =
       BUILDER_QUESTION_TYPES[module];
-    const maxQuestions = sectionLimit(module, sIndex);
+    const maxQuestions = sectionLimit(
+      module,
+      sections.map(item => questionTotal(item.questions)),
+      sIndex
+    );
     const typeInstructions =
       module === "reading"
         ? READING_TYPE_INSTRUCTIONS
@@ -3483,7 +3483,7 @@ export default function AdminMockTestEditor() {
                   index: to,
                   label: `${sectionWord} ${to + 1}`,
                   blocker: moveBlocker(sections, move(to), {
-                    limit: sectionLimit(module, to),
+                    limit: sectionCapacity(module),
                     needsAudio: module === "listening",
                   }),
                 },
@@ -3946,7 +3946,11 @@ export default function AdminMockTestEditor() {
                     newLabel="New heading box"
                     canCreate={
                       questionTotal(section.questions) <
-                      sectionLimit("reading", sIndex)
+                      sectionLimit(
+                        "reading",
+                        sections.map(item => questionTotal(item.questions)),
+                        sIndex
+                      )
                     }
                     onCreate={() => createHeadingQuestion(sIndex)}
                     questions={section.questions.flatMap(

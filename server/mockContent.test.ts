@@ -1,3 +1,4 @@
+import { sectionLimit } from "@shared/mock";
 import { describe, expect, it } from "vitest";
 import { contentStatus } from "@shared/mock";
 
@@ -46,5 +47,18 @@ describe("module content indicators", () => {
         section(),
       ])?.done
     ).toBe(1);
+  });
+});
+
+describe("questions per passage", () => {
+  it("allows a 13, 14, 13 Reading paper", () => {
+    expect(sectionLimit("reading", [13, 0, 0], 1)).toBe(14);
+    expect(sectionLimit("reading", [13, 14, 0], 2)).toBe(13);
+  });
+
+  it("keeps a Reading paper at 40 and Listening at 10 a part", () => {
+    expect(sectionLimit("reading", [13, 13, 0], 2)).toBe(14);
+    expect(sectionLimit("reading", [14, 14, 0], 2)).toBe(12);
+    expect(sectionLimit("listening", [0, 0, 0, 0], 0)).toBe(10);
   });
 });
