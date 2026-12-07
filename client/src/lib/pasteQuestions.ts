@@ -48,6 +48,8 @@ const UNSUPPORTED =
   /^complete\b.*\bfrom the box\b|^choose\b.*\bfrom the box below\b.*\bgaps?\b/i;
 const MATCHING =
   /^(match\b|classify\b|look at the following)|\banswers? from the box\b|\bmatch each\b|\bbox below gives a list\b|\bby choosing the correct responses?\b/im;
+const SENTENCE_ENDINGS =
+  /\bcorrect ending\b|\blist of (phrases|endings)\b.*\bcomplete\b.*\bsentences?\b/i;
 /** Lines the source page adds around the questions. */
 const NOISE = /^(practice this section only|drag an option\b.*)$/i;
 const WORD_LIMIT =
@@ -256,6 +258,8 @@ function fieldType(lines: string[]): MockQuestionType | null {
   // "Complete each sentence with the correct ending, A-F": the endings are a lettered list.
   if (/^complete each sentence with the correct (ending|letter)/im.test(all))
     return "matching";
+  // "Choose ONE phrase from the list of phrases A-J to complete each… sentence".
+  if (SENTENCE_ENDINGS.test(all)) return "matching";
   // Before the choices: "Choose THREE answers from the box" is matching.
   if (MATCHING.test(all)) return "matching";
   // "Write the correct letter, A, B, C or D." is the same as "Choose the correct letter".
@@ -363,7 +367,7 @@ function parseMatching(all: string[]): PasteResult {
       {
         type: diagrams
           ? "diagram_labeling"
-          : /\bcorrect ending\b/i.test(instruction.join(" "))
+          : SENTENCE_ENDINGS.test(instruction.join(" "))
             ? "matching_sentence_endings"
             : "matching",
         // Headings of the box and of the list (no closing punctuation) are bold.

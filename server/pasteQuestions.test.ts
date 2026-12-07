@@ -1024,3 +1024,34 @@ Choose NO MORE THAN THREE WORDS from Reading Passage 2 for each answer.
     });
   });
 });
+
+describe("sentences completed from a list of phrases", () => {
+  const copied = `Questions 22-24
+Practice this section only
+Choose ONE phrase from the list of phrases A—J below to complete each of the following sentences.
+
+• Passive smoking ...
+22
+Drop answer here
+• Compared with a non-smoker, a smoker ...
+23
+Drop answer here
+• The American Medical Association ...
+24
+Drop answer here
+Drag an option into a blank, or click an option and then a blank.`;
+
+  it("reads matching sentence endings with ten options to type", () => {
+    const result = parsePastedQuestions(copied);
+    if ("error" in result) throw new Error(result.error);
+    const [group] = result.groups;
+    expect(group.type).toBe("matching_sentence_endings");
+    if (!("questions" in group)) throw new Error("no questions");
+    expect(group.questions.map(question => question.prompt)).toEqual([
+      "Passive smoking ...",
+      "Compared with a non-smoker, a smoker ...",
+      "The American Medical Association ...",
+    ]);
+    expect(group.questions[0].options).toHaveLength(10);
+  });
+});
