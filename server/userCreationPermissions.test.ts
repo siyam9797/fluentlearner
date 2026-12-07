@@ -3,9 +3,11 @@ import {
   APP_ROLES,
   canCreateUserWithRole,
   canCreateUsers,
+  canManageAccountOf,
 } from "@shared/roles";
 import type { TrpcContext } from "./_core/context";
 import { mockTestsRouter, usersRouter } from "./mockRouters";
+import { appRouter } from "./routers";
 
 const newUser = {
   name: "Test User",
@@ -51,6 +53,15 @@ describe("user creation permissions", () => {
   });
 });
 
+describe("managing student accounts", () => {
+  it("lets Staff manage students and nobody else", () => {
+    expect(canManageAccountOf("staff", "student")).toBe(true);
+    for (const role of ["super_admin", "admin", "marketing", "staff", "mentor"])
+      expect(canManageAccountOf("staff", role)).toBe(false);
+    expect(canManageAccountOf("mentor", "student")).toBe(false);
+  });
+});
+
 describe("deleting attempts", () => {
   it.each(["admin", "staff", "mentor", "student"])(
     "%s cannot delete an attempt",
@@ -73,6 +84,20 @@ describe("deleting users", () => {
         user: { role },
       } as TrpcContext);
       await expect(caller.delete({ id: 1 })).rejects.toMatchObject({
+        code: "FORBIDDEN",
+      });
+    }
+  );
+});
+
+describe("deleting transactions", () => {
+  it.each(["admin", "staff", "mentor", "student"])(
+    "%s cannot delete a transaction",
+    async role => {
+      const caller = appRouter.createCaller({
+        user: { role },
+      } as TrpcContext);
+      await expect(caller.enrollments.delete({ id: 1 })).rejects.toMatchObject({
         code: "FORBIDDEN",
       });
     }

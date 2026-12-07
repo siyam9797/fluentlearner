@@ -28,8 +28,8 @@ export default function AdminUserCreate({ students }: { students?: boolean }) {
   const mayCreateUsers = canCreateUsers(user?.role);
   const staffOnly = user?.role === "staff";
   // Students → "New student" has no role to choose; Management → "New user" offers the others.
-  // Staff add students and mentors from one form, so they keep the choice.
-  const studentOnly = !staffOnly && !!students;
+  // Staff also have "Add student or mentor", which keeps the choice.
+  const studentOnly = !!students;
   const assignableRoles = creatableRoles(user?.role).filter(
     role => staffOnly || role !== "student"
   );
@@ -50,9 +50,10 @@ export default function AdminUserCreate({ students }: { students?: boolean }) {
   useEffect(() => {
     setForm(current => ({ ...current, role: defaultRole }));
   }, [defaultRole]);
-  const list = studentOnly
-    ? { label: "Students", href: "/admin/students" }
-    : { label: "Management", href: "/admin/users" };
+  const list =
+    studentOnly || staffOnly
+      ? { label: "Students", href: "/admin/students" }
+      : { label: "Management", href: "/admin/users" };
   const create = trpc.users.create.useMutation({
     onSuccess: () => {
       setCreated({

@@ -55,8 +55,13 @@ describe("canChangeEmailOf", () => {
       expect(canChangeEmailOf("admin", role)).toBe(true);
   });
 
+  it("lets Staff change only a student's email", () => {
+    for (const role of ROLES)
+      expect(canChangeEmailOf("staff", role)).toBe(role === "student");
+  });
+
   it("gives no other role the right", () => {
-    for (const actor of ["marketing", "staff", "mentor", "student"] as const)
+    for (const actor of ["marketing", "mentor", "student"] as const)
       for (const role of ROLES)
         expect(canChangeEmailOf(actor, role)).toBe(false);
   });
@@ -102,10 +107,24 @@ describe("users.update email", () => {
     expect(changeUserEmail).not.toHaveBeenCalled();
   });
 
-  it("Staff cannot change emails", async () => {
+  it("Staff can change a student's email", async () => {
+    await callerAs(4, "staff").users.update({ id: 6, email: "s3@x.test" });
+    expect(changeUserEmail).toHaveBeenCalledWith(6, "s3@x.test");
+  });
+
+  it("Staff cannot edit other accounts or change a student's role", async () => {
+    const staff = callerAs(4, "staff").users;
+    for (const id of [1, 2, 5])
+      await expect(
+        staff.update({ id, email: "x@x.test" })
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(staff.update({ id: 6, role: "admin" })).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
     await expect(
-      callerAs(4, "staff").users.update({ id: 6, email: "x@x.test" })
+      staff.resetPassword({ id: 2, password: "password123" })
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(changeUserEmail).not.toHaveBeenCalled();
   });
 
   it("an unchanged email is not rewritten", async () => {

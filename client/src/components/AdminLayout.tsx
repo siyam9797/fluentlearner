@@ -178,6 +178,12 @@ const navigationGroups: { label: string; items: NavigationItem[] }[] = [
         ],
       },
       {
+        label: "Students",
+        href: "/admin/students",
+        icon: GraduationCap,
+        staffOnly: true,
+      },
+      {
         label: "Add student or mentor",
         href: "/admin/users/new",
         icon: UserPlus,

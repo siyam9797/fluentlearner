@@ -16,6 +16,7 @@ import { lastActive } from "@/lib/lastActive";
 import { Link, useLocation } from "@/lib/router";
 import {
   APP_ROLES,
+  canManageEnrollments,
   canManageUsers,
   ROLE_DEFINITIONS,
   type AppRole,
@@ -75,7 +76,10 @@ export default function AdminUsers({ students }: { students?: boolean }) {
   const [, navigate] = useLocation();
   const utils = trpc.useUtils();
   const basePath = students ? "/admin/students" : "/admin/users";
-  const mayManageUsers = canManageUsers(currentUser?.role);
+  // Staff manage the Students list; Management is for Admins.
+  const mayManageUsers = students
+    ? canManageEnrollments(currentUser?.role)
+    : canManageUsers(currentUser?.role);
   const { data: accounts = [], isLoading } = trpc.users.list.useQuery(
     undefined,
     { enabled: mayManageUsers }
@@ -134,7 +138,7 @@ export default function AdminUsers({ students }: { students?: boolean }) {
 
   const copyDetails = async (email: string, password: string) => {
     await navigator.clipboard.writeText(
-      `FluentLearner account\nLogin: ${window.location.origin}/admin\nEmail: ${email}\nPassword: ${password}`
+      `FluentLearner account\nLogin: ${window.location.origin}${students ? "/student" : "/admin"}\nEmail: ${email}\nPassword: ${password}`
     );
     toast.success("Login details copied");
   };
@@ -164,7 +168,7 @@ export default function AdminUsers({ students }: { students?: boolean }) {
             User management access required
           </h1>
           <p className="mt-2 text-sm text-[var(--admin-body)]">
-            Only Super Admin and Admin accounts can manage users.
+            Your account can't manage these users.
           </p>
         </div>
       </div>

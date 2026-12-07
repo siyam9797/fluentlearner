@@ -364,9 +364,7 @@ export default function AdminDashboard() {
     },
     {
       label: "Add a student",
-      // Staff have one form for students and mentors, in their own menu item.
-      href:
-        user?.role === "staff" ? "/admin/users/new" : "/admin/students/new",
+      href: "/admin/students/new",
       icon: UserPlus,
       show: canCreateUsers(user?.role),
     },

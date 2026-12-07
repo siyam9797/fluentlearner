@@ -123,18 +123,30 @@ export function canCreateUsers(role: string | null | undefined) {
   return canManageUsers(role) || role === "staff";
 }
 
+/** Who may edit, disable or reset an account: Admins any account, Staff students only. */
+export function canManageAccountOf(
+  actorRole: string | null | undefined,
+  targetRole: string | null | undefined
+) {
+  return (
+    canManageUsers(actorRole) ||
+    (actorRole === "staff" && targetRole === "student")
+  );
+}
+
 /** Roles an Admin ranks above. */
 const BELOW_ADMIN: AppRole[] = ["marketing", "staff", "mentor", "student"];
 
 /**
  * Who may change an account's sign-in email: the Super Admin for every account
- * (their own included), an Admin for lower roles only.
+ * (their own included), an Admin for lower roles only, Staff for students only.
  */
 export function canChangeEmailOf(
   actorRole: string | null | undefined,
   targetRole: string | null | undefined
 ) {
   if (actorRole === "super_admin") return true;
+  if (actorRole === "staff") return targetRole === "student";
   return actorRole === "admin" && BELOW_ADMIN.includes(targetRole as AppRole);
 }
 

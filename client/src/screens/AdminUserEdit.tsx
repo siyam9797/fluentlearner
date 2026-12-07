@@ -8,6 +8,7 @@ import { trpc } from "@/lib/trpc";
 import {
   APP_ROLES,
   canChangeEmailOf,
+  canManageEnrollments,
   canManageUsers,
   ROLE_DEFINITIONS,
   type AppRole,
@@ -21,7 +22,8 @@ export default function AdminUserEdit({ id }: { id: number }) {
   const { user, loading } = useAuth();
   const [, navigate] = useLocation();
   const utils = trpc.useUtils();
-  const mayManage = canManageUsers(user?.role);
+  // Staff get student accounts only (the server sends them nothing else).
+  const mayManage = canManageEnrollments(user?.role);
   const { data: users = [], isLoading } = trpc.users.list.useQuery(undefined, {
     enabled: mayManage,
   });
@@ -78,6 +80,7 @@ export default function AdminUserEdit({ id }: { id: number }) {
       account.email.toLowerCase() === user?.email?.toLowerCase());
   const roleLocked =
     isSelf ||
+    !canManageUsers(user?.role) ||
     (user?.role !== "super_admin" &&
       (account?.role === "super_admin" || account?.role === "admin"));
 

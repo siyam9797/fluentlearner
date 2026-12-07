@@ -33,7 +33,7 @@ import {
   APP_ROLES,
   canChangeEmailOf,
   canCreateUserWithRole,
-  canManageUsers,
+  canManageAccountOf,
 } from "@shared/roles";
 import { BOOK_SERIES_KEYS, choiceSelectionCount } from "@shared/mock";
 import { parseDriveLink } from "@shared/googleDrive";
@@ -396,19 +396,30 @@ export const studentsRouter = router({
     ),
 });
 
-function requireUserManager(role: string) {
-  if (!canManageUsers(role)) {
+/** Admins manage every account; Staff only student accounts, which stay students. */
+function requireAccountManager(
+  actorRole: string,
+  targetRole: string,
+  newRole?: string
+) {
+  if (
+    !canManageAccountOf(actorRole, targetRole) ||
+    !canManageAccountOf(actorRole, newRole ?? targetRole)
+  ) {
     throw new TRPCError({
       code: "FORBIDDEN",
-      message: "Only Super Admin and Admin can manage users",
+      message: "You cannot manage this account",
     });
   }
 }
 
 export const usersRouter = router({
-  list: adminProcedure.query(({ ctx }) => {
-    requireUserManager(ctx.user.role);
-    return mock.listUsers();
+  /** Staff see student accounts only. */
+  list: enrollmentManagerProcedure.query(async ({ ctx }) => {
+    const accounts = await mock.listUsers();
+    return accounts.filter(account =>
+      canManageAccountOf(ctx.user.role, account.role)
+    );
   }),
 
   create: adminProcedure
@@ -441,7 +452,7 @@ export const usersRouter = router({
       });
     }),
 
-  update: adminProcedure
+  update: enrollmentManagerProcedure
     .input(
       z.object({
         id: z.number().int(),
@@ -458,11 +469,11 @@ export const usersRouter = router({
       })
     )
     .mutation(async ({ input, ctx }) => {
-      requireUserManager(ctx.user.role);
       const target = await getAppUserById(input.id);
       if (!target) {
         throw new TRPCError({ code: "NOT_FOUND", message: "User not found" });
       }
+      requireAccountManager(ctx.user.role, target.role, input.role);
       // The local developer login (id 0) is linked to the account with its email.
       const isSelf =
         target.id === ctx.user.id ||
@@ -524,7 +535,7 @@ export const usersRouter = router({
       return { ok: true };
     }),
 
-  resetPassword: adminProcedure
+  resetPassword: enrollmentManagerProcedure
     .input(
       z.object({
         id: z.number().int(),
@@ -532,11 +543,11 @@ export const usersRouter = router({
       })
     )
     .mutation(async ({ input, ctx }) => {
-      requireUserManager(ctx.user.role);
       const target = await getAppUserById(input.id);
       if (!target) {
         throw new TRPCError({ code: "NOT_FOUND", message: "User not found" });
       }
+      requireAccountManager(ctx.user.role, target.role);
       if (
         ctx.user.role !== "super_admin" &&
         (target.role === "super_admin" || target.role === "admin")

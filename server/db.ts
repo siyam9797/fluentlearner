@@ -368,6 +368,12 @@ export const batchEnrolledCount = sql<number>`(
     AND \`batch_enrollments\`.\`enrollmentStatus\` = 'verified'
 )`.mapWith(Number);
 
+export async function deleteEnrollment(id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.delete(enrollments).where(eq(enrollments.id, id));
+}
+
 /** Every batch column, with currentCount replaced by the live count. */
 export const batchWithLiveCount = {
   ...getTableColumns(batches),
@@ -572,11 +578,13 @@ export async function generateStudentId(_courseId: number): Promise<string> {
   const yy = String(now.getFullYear()).slice(-2);
   const mm = String(now.getMonth() + 1).padStart(2, "0");
   const prefix = `FL-${yy}${mm}`;
-  // Count existing enrollments with this prefix
+  // One past the highest number used: counting rows would repeat an ID after a deletion.
   const result = await db
-    .select({ count: sql<number>`count(*)` })
+    .select({
+      last: sql<number>`max(cast(substring_index(${enrollments.studentId}, '-', -1) as unsigned))`,
+    })
     .from(enrollments)
     .where(sql`${enrollments.studentId} LIKE ${prefix + "%"}`);
-  const nextNum = (result[0]?.count ?? 0) + 1;
+  const nextNum = Number(result[0]?.last ?? 0) + 1;
   return `${prefix}-${String(nextNum).padStart(4, "0")}`;
 }

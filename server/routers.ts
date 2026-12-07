@@ -91,6 +91,7 @@ import {
   createBatch,
   updateBatch,
   deleteBatch,
+  deleteEnrollment,
   getAllEnrollments,
   getEnrollmentsByStatus,
   getEnrollmentById,
@@ -734,6 +735,14 @@ export const appRouter = router({
       )
       .mutation(async ({ input }) => {
         await updateEnrollment(input.id, input.data);
+        return { success: true };
+      }),
+
+    /** Super Admin only: permanently deletes a payment record. */
+    delete: superAdminProcedure
+      .input(z.object({ id: z.number().int() }))
+      .mutation(async ({ input }) => {
+        await deleteEnrollment(input.id);
         return { success: true };
       }),
   }),

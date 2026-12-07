@@ -12,12 +12,14 @@ import {
   MessageCircle,
   Phone,
   ReceiptText,
+  Trash2,
   UserRound,
   XCircle,
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import AdminPageHeader from "@/components/AdminPageHeader";
+import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { useLocation } from "@/lib/router";
 import AdminSelect from "@/components/AdminSelect";
@@ -54,6 +56,7 @@ export default function AdminEnrollmentDetail() {
   const id = Number(pathname.split("/").filter(Boolean).pop());
   const [, navigate] = useLocation();
   const utils = trpc.useUtils();
+  const { user } = useAuth();
   const [batchId, setBatchId] = useState<number | null>(null);
   const [adminNotes, setAdminNotes] = useState("");
   const [rejecting, setRejecting] = useState(false);
@@ -78,6 +81,15 @@ export default function AdminEnrollmentDetail() {
       setRejecting(false);
       await utils.enrollments.getById.invalidate({ id });
       await utils.enrollments.adminList.invalidate();
+    },
+    onError: error => toast.error(error.message),
+  });
+
+  const remove = trpc.enrollments.delete.useMutation({
+    onSuccess: async () => {
+      toast.success("Transaction deleted");
+      await utils.enrollments.adminList.invalidate();
+      navigate("/admin/transactions");
     },
     onError: error => toast.error(error.message),
   });
@@ -311,6 +323,31 @@ export default function AdminEnrollmentDetail() {
             <MessageCircle className="h-4 w-4" />
             Contact on WhatsApp
           </a>
+
+          {user?.role === "super_admin" && (
+            <button
+              type="button"
+              className="admin-button admin-button-secondary flex w-full"
+              disabled={remove.isPending}
+              onClick={() =>
+                confirm(
+                  `Delete ${enrollment.studentName}'s payment of ৳${enrollment.paymentAmount} for good?\n\nThe payment and enrollment record is removed from the books. A verified student loses the batch access it gave. This can't be undone. The user account is kept.${
+                    enrollment.status === "pending" &&
+                    /^(bkash|sslcommerz|online):/i.test(enrollment.transactionId)
+                      ? "\n\nThis online payment is still in progress: if the student pays now, it won't be recorded."
+                      : ""
+                  }`
+                ) && remove.mutate({ id })
+              }
+            >
+              {remove.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Trash2 className="h-4 w-4 text-red-500" />
+              )}
+              Delete transaction
+            </button>
+          )}
         </aside>
       </div>
     </div>
