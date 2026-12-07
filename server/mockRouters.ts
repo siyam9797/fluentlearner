@@ -187,12 +187,21 @@ export const mockTestsRouter = router({
       // Pasted images are copied to our uploads before the HTML is stored.
       const images = createImageLocalizer();
       const sections = [];
-      for (const section of input.sections)
+      for (const section of input.sections) {
+        const questions = [];
+        for (const question of section.questions)
+          questions.push({
+            ...question,
+            instruction: await images.localize(question.instruction),
+          });
         sections.push({
           ...section,
+          questions,
           content: await images.localize(section.content),
           questionLayout: await images.localize(section.questionLayout),
+          instructions: await images.localize(section.instructions),
         });
+      }
       const id = await mock.saveTestTree(input.id, input.test, sections);
       return { id, failedImages: images.failedCount() };
     }),

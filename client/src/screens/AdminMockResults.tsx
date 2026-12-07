@@ -213,9 +213,9 @@ function GradeAttempt({ attemptId }: { attemptId: number }) {
             <h3 className="mb-4 font-bold text-gray-900">{section.title}</h3>
             {/* What the student was asked: for Writing and Speaking, the task or cue card. */}
             {manual && section.instructions && (
-              <p className="mb-3 whitespace-pre-line text-sm text-gray-700">
+              <div className="mb-3 whitespace-pre-line text-sm text-gray-700">
                 {formatInstruction(section.instructions)}
-              </p>
+              </div>
             )}
             {manual &&
               section.content &&

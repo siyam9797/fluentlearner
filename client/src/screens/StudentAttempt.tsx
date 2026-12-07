@@ -43,6 +43,7 @@ import {
 import { renderRichHtml } from "@/lib/richHtml";
 import { ExamPreviewContext } from "@/lib/examPreview";
 import { formatInstruction } from "@/components/InstructionInput";
+import { isRichInstruction } from "@shared/instructionText";
 import { canAccessStudentDashboard } from "@shared/roles";
 import {
   bookSeries,
@@ -564,9 +565,9 @@ function MatchingGroup({
     return (
       <div>
         {questions[0].instruction && (
-          <p className="mb-4 whitespace-pre-line font-medium text-ink/75">
+          <div className="mb-4 whitespace-pre-line font-medium text-ink/75">
             {formatInstruction(questions[0].instruction)}
-          </p>
+          </div>
         )}
         <ul className="mb-6 flex flex-col gap-2 text-lg">
           {options.map(option => (
@@ -596,9 +597,9 @@ function MatchingGroup({
   return (
     <div>
       {questions[0].instruction && (
-        <p className="mb-5 whitespace-pre-line font-medium text-ink/75">
+        <div className="mb-5 whitespace-pre-line font-medium text-ink/75">
           {formatInstruction(questions[0].instruction)}
-        </p>
+        </div>
       )}
       <div
         className={cn(
@@ -707,9 +708,9 @@ function LabelingGroup({
     return (
       <div>
         {questions[0].instruction && (
-          <p className="mb-6 whitespace-pre-line font-medium text-ink/75">
+          <div className="mb-6 whitespace-pre-line font-medium text-ink/75">
             {formatInstruction(questions[0].instruction)}
-          </p>
+          </div>
         )}
         {imageUrl && (
           <img
@@ -759,9 +760,9 @@ function LabelingGroup({
   return (
     <div>
       {questions[0].instruction && (
-        <p className="mb-5 whitespace-pre-line font-medium text-ink/75">
+        <div className="mb-5 whitespace-pre-line font-medium text-ink/75">
           {formatInstruction(questions[0].instruction)}
-        </p>
+        </div>
       )}
       {listAbove && (
         <ul className="mb-8 flex flex-col gap-4 text-lg">
@@ -1151,12 +1152,14 @@ function ListeningQuestionLayout({
             key={`instruction-${question.id}`}
             className="px-5 pt-3 leading-7"
           >
-            {question
-              .instruction!.split(/\r?\n/)
-              .filter(line => line.trim())
-              .map((line, index) => (
-                <p key={index}>{formatInstruction(line)}</p>
-              ))}
+            {isRichInstruction(question.instruction!)
+              ? formatInstruction(question.instruction)
+              : question
+                  .instruction!.split(/\r?\n/)
+                  .filter(line => line.trim())
+                  .map((line, index) => (
+                    <p key={index}>{formatInstruction(line)}</p>
+                  ))}
           </div>
         ))}
         {richLayout && (
@@ -1614,9 +1617,9 @@ function SpeakingExam({
       <div className="border-b border-ink/15 bg-[#f1f2ec] px-4 py-3">
         <p className="font-bold">Part {sectionIndex + 1}</p>
         {section.instructions && (
-          <p className="mt-0.5 whitespace-pre-line text-ink/80">
+          <div className="mt-0.5 whitespace-pre-line text-ink/80">
             {formatInstruction(section.instructions)}
-          </p>
+          </div>
         )}
       </div>
 
@@ -1642,9 +1645,9 @@ function SpeakingExam({
           Question {index + 1} of {steps.length}
         </p>
         {question.instruction && (
-          <p className="mt-3 whitespace-pre-line font-medium text-ink/75">
+          <div className="mt-3 whitespace-pre-line font-medium text-ink/75">
             {formatInstruction(question.instruction)}
-          </p>
+          </div>
         )}
         {question.prompt?.trim() &&
           (cueCard ? (
@@ -1851,9 +1854,9 @@ function WritingExam({
       <div className="border-b border-ink/15 bg-[#f1f2ec] px-4 py-3">
         <p className="font-bold">Part {sectionIndex + 1}</p>
         {section.instructions && (
-          <p className="mt-0.5 whitespace-pre-line text-ink/80">
+          <div className="mt-0.5 whitespace-pre-line text-ink/80">
             {formatInstruction(section.instructions)}
-          </p>
+          </div>
         )}
       </div>
 
@@ -2372,9 +2375,9 @@ function ExamRunner({ view }: { view: View }) {
               className="max-w-[860px] scroll-mt-40"
             >
               {q.instruction && (
-                <p className="mb-3 whitespace-pre-line font-medium text-ink/75">
+                <div className="mb-3 whitespace-pre-line font-medium text-ink/75">
                   {formatInstruction(q.instruction)}
-                </p>
+                </div>
               )}
               {/* A Writing task's text is in the section; its answer box has no number. */}
               {(q.type !== "writing" || !!q.prompt?.trim()) && (
@@ -2496,11 +2499,11 @@ function ExamRunner({ view }: { view: View }) {
       {/* Part instructions */}
       <div className="border-b border-ink/15 bg-[#f1f2ec] px-4 py-3">
         <p className="font-bold">Part {sectionIndex + 1}</p>
-        <p className="mt-0.5 whitespace-pre-line text-ink/80">
+        <div className="mt-0.5 whitespace-pre-line text-ink/80">
           {section.instructions
             ? formatInstruction(section.instructions)
             : `${test.module === "reading" ? "Read the text" : "Listen"}${range && ` and answer questions ${range}`}.`}
-        </p>
+        </div>
       </div>
 
       {section.audioUrl && (

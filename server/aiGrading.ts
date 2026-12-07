@@ -16,6 +16,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { and, asc, eq } from "drizzle-orm";
 import { getDb, getSiteSettingByKey } from "./db";
+import { instructionPlainText } from "@shared/instructionText";
 import {
   GeminiError,
   generateGeminiJson,
@@ -292,7 +293,11 @@ async function buildContent(
     const task = richTaskParts(section.content);
     content.push({
       type: "text",
-      text: [`\n## ${section.title}`, section.instructions, task.text]
+      text: [
+        `\n## ${section.title}`,
+        section.instructions && instructionPlainText(section.instructions),
+        task.text,
+      ]
         .filter(Boolean)
         .join("\n"),
     });

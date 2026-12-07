@@ -116,9 +116,9 @@ export default function PasteQuestions({
           <p className="text-xs font-bold">
             {QUESTION_TYPE_LABELS[group.type]} · {group.count} questions
           </p>
-          <p className="whitespace-pre-line text-sm">
+          <div className="whitespace-pre-line text-sm">
             {formatInstruction(group.instruction)}
-          </p>
+          </div>
           {"html" in group ? (
             <div className="rich-layout text-sm">
               {renderRichHtml(group.html, value =>
