@@ -93,8 +93,8 @@ function parseCompletion(all: string[]): PasteResult {
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index];
     if (!line) continue;
-    if (UNSUPPORTED.test(line)) return unsupported(line);
     const task = TASKS.find(([pattern]) => pattern.test(line));
+    if (!task && UNSUPPORTED.test(line)) return unsupported(line);
     if (task) {
       groups.push({
         type: task[1],
@@ -111,6 +111,17 @@ function parseCompletion(all: string[]): PasteResult {
       return {
         error: `Couldn’t tell the question type of the set starting “${line}”. Start your selection at its instruction, e.g. “Complete the notes below.”`,
       };
+    // A word box without letters, a row at a time: "associations | blind | deep".
+    if (!group.blocks.length && hasOptionBox(group.type)) {
+      const cells = line.split("|").map(cell => cell.trim());
+      // Its last row may hold a single word, which has no "|" (a title would be capitalised).
+      const lastCell =
+        group.words.length > 1 && /^[a-z][\w'-]*(?: [\w'-]+)?$/.test(line);
+      if (cells.length > 1 || lastCell) {
+        group.words.push(...cells.filter(Boolean));
+        continue;
+      }
+    }
     // A printed word list: "A     trees<tab>B     endangered species<tab>…".
     if (!group.blocks.length && hasOptionBox(group.type)) {
       const items = line.split(/\t+/);
@@ -127,7 +138,10 @@ function parseCompletion(all: string[]): PasteResult {
         continue;
       }
     }
-    if (!group.blocks.length && INSTRUCTION.test(line)) {
+    if (
+      !group.blocks.length &&
+      (INSTRUCTION.test(line) || /^NB\b/.test(line))
+    ) {
       group.instruction += `\n\n${line.replace(WORD_LIMIT, "**$1**")}`;
       continue;
     }
@@ -187,6 +201,11 @@ function parseCompletion(all: string[]): PasteResult {
   }
 
   if (!groups.length) return { error: "No questions found in this text." };
+  // "…from the box" without a box we could read would become a type-your-own-words task.
+  const boxless = groups.find(
+    group => UNSUPPORTED.test(group.instruction) && !group.words.length
+  );
+  if (boxless) return unsupported(boxless.instruction.split("\n")[0]);
   const empty = groups.find(group => !group.count);
   if (empty)
     return {
@@ -562,8 +581,6 @@ export function parsePastedQuestions(text: string): PasteResult {
   const groups: PastedGroup[] = [];
   for (const lines of sets) {
     if (!lines.some(Boolean)) continue;
-    const blocked = lines.find(line => UNSUPPORTED.test(line));
-    if (blocked) return unsupported(blocked);
     const type = fieldType(lines);
     const result = !type
       ? parseCompletion(lines)

@@ -914,3 +914,41 @@ ${responses.map((_, index) => letter(index)).join("\t")}
     });
   });
 });
+
+describe("a word box separated by |", () => {
+  const copied = `Questions 33-35
+Practice this section only
+Complete the summary below using words from the box.
+
+NB You may use any word more than once.
+
+associations    |    blind    |    deep
+
+hard    |    hundred    |    identical
+
+words
+
+In the experiment described in Part 2, a set of word 33 
+ was used to investigate abstract 34 
+ in the same way. From the 35 
+ volunteers, everyone agreed.`;
+
+  it("reads the words as the summary's list", () => {
+    const result = parsePastedQuestions(copied);
+    if ("error" in result) throw new Error(result.error);
+    expect(result.count).toBe(3);
+    const [group] = result.groups;
+    expect(group.type).toBe("summary_completion");
+    expect("html" in group && group.options).toEqual([
+      "associations",
+      "blind",
+      "deep",
+      "hard",
+      "hundred",
+      "identical",
+      "words",
+    ]);
+    expect(group.instruction).toContain("NB You may use any word");
+    expect("html" in group && group.html).toContain("In the experiment");
+  });
+});
