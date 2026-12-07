@@ -234,6 +234,17 @@ function fieldType(lines: string[]): MockQuestionType | null {
   const picture = /^complete the (map|plan|diagram)s?\b/im.exec(all);
   if (picture)
     return `${picture[1].toLowerCase()}_labeling` as MockQuestionType;
+  // A table or graph that is a picture copies as its numbers alone: written on an image too.
+  const body = lines.filter(
+    line => line && !/^(complete|label|choose|write|use|NB)\b/i.test(line)
+  );
+  if (
+    /^(complete|label)\b/im.test(all) &&
+    WORD_LIMIT.test(all) &&
+    body.length &&
+    body.every(line => /^\d{1,2}\s*[._…]*$/.test(line))
+  )
+    return "diagram_labeling";
   // A completion task with a word box is not a matching set.
   if (lines.some(line => /^complete the /i.test(line))) return null;
   // Headings are numbered i, ii, iii…, which the other matching sets are not.
@@ -338,12 +349,23 @@ function parseMatching(all: string[]): PasteResult {
   );
   const options = Array.from({ length }, (_, index) => box[index] ?? "");
   questions.forEach(question => (question.options = [...options]));
+  // "Look at the following diagrams": answered beside a picture, which the editor then asks for.
+  const diagrams = /\bfollowing diagrams\b/i.test(text);
+  if (diagrams) {
+    // The items are only numbers on the picture, so name each after its number.
+    const first = expected! - questions.length;
+    questions.forEach(
+      (question, index) => (question.prompt ||= `Diagram ${first + index}`)
+    );
+  }
   return {
     groups: [
       {
-        type: /\bcorrect ending\b/i.test(instruction.join(" "))
-          ? "matching_sentence_endings"
-          : "matching",
+        type: diagrams
+          ? "diagram_labeling"
+          : /\bcorrect ending\b/i.test(instruction.join(" "))
+            ? "matching_sentence_endings"
+            : "matching",
         // Headings of the box and of the list (no closing punctuation) are bold.
         instruction: instruction
           .map(line => (slotted && !/[?.:]$/.test(line) ? `**${line}**` : line))

@@ -3515,7 +3515,13 @@ export default function AdminMockTestEditor() {
       setSections(prev => {
         const index = prev.findIndex(item => item.key === section.key);
         if (index < 0) return prev;
-        return pasted.reduce((sections, group) => {
+        return pasted.reduce((sections, pastedGroup) => {
+          // Reading has no plain "Matching": its equivalent is Matching Features.
+          const group =
+            pastedGroup.type === "matching" &&
+            !builderTypes.includes("matching")
+              ? { ...pastedGroup, type: "matching_features" as const }
+              : pastedGroup;
           const current = sections[index];
           if ("questions" in group) {
             const added = group.questions.map((question, i) =>

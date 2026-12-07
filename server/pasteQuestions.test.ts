@@ -952,3 +952,75 @@ In the experiment described in Part 2, a set of word 33
     expect("html" in group && group.html).toContain("In the experiment");
   });
 });
+
+describe("matching diagrams", () => {
+  const head = `Questions 30-32
+Practice this section only
+Look at the following diagrams, and the list of types of movement below.
+
+Match each diagram to the type of movement A-E generally assigned to it in the experiment.
+
+Choose the correct letter A-E.
+
+• 
+30
+Drop answer here
+• 
+31
+Drop answer here
+• 
+32
+Drop answer here
+Drag an option into a blank, or click an option and then a blank.`;
+  const movements = [
+    "steady spinning",
+    "jerky movement",
+    "rapid spinning",
+    "wobbling movement",
+    "use of brakes",
+  ];
+
+  it.each([
+    ["without the option box", head, ["", "", "", "", ""]],
+    [
+      "with it",
+      `${head}\n${movements.map((text, i) => `${"ABCDE"[i]}.\n${text}`).join("\n")}`,
+      movements,
+    ],
+  ])("reads diagram labelling %s", (_, text, options) => {
+    const result = parsePastedQuestions(text);
+    if ("error" in result) throw new Error(result.error);
+    const [group] = result.groups;
+    expect(group.type).toBe("diagram_labeling");
+    expect("questions" in group && group.questions).toEqual(
+      [30, 31, 32].map(number => ({ prompt: `Diagram ${number}`, options }))
+    );
+  });
+});
+
+describe("a table that is a picture", () => {
+  const copied = `Questions 24-26
+Practice this section only
+Complete the vertical axis on the table below.
+
+Choose NO MORE THAN THREE WORDS from Reading Passage 2 for each answer.
+
+
+
+24 
+25 
+26`;
+
+  it("reads written answers to fill in beside the image", () => {
+    const result = parsePastedQuestions(copied);
+    if ("error" in result) throw new Error(result.error);
+    expect(result.count).toBe(3);
+    const [group] = result.groups;
+    expect(group.type).toBe("diagram_labeling");
+    expect(group.instruction).toContain("Complete the vertical axis");
+    expect("questions" in group && group.questions[0]).toEqual({
+      prompt: "",
+      options: [],
+    });
+  });
+});
