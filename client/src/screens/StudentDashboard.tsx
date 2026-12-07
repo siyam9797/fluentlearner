@@ -9,6 +9,7 @@ import {
   BookOpenText,
   CalendarDays,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Headphones,
   Download,
@@ -67,6 +68,7 @@ import {
   formatBand,
   seriesModuleTitle,
   SPEAKING_COMING_SOON,
+  MOCK_TESTS_COMING_SOON,
   type MockModule,
 } from "@shared/mock";
 
@@ -344,15 +346,16 @@ function QuestionTypePractice({
               type="button"
               role="tab"
               aria-selected={module === item}
+              disabled={isComingSoon(item)}
               onClick={() => {
                 setModule(item);
                 setOpenType(null);
               }}
               className={cn(
-                "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition-colors",
+                "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50",
                 module === item
                   ? "border-ink bg-ink text-white"
-                  : "border-ink/15 hover:border-ink/40"
+                  : "border-ink/15 enabled:hover:border-ink/40"
               )}
             >
               <Icon className="h-4 w-4" aria-hidden="true" />
@@ -474,6 +477,33 @@ function QuestionTypePractice({
   );
 }
 
+/** Which books the student left open, so they stay open after taking a test. */
+const OPEN_BOOKS_KEY = "student-open-books";
+
+function useOpenBooks() {
+  const [open, setOpen] = useState<Set<string>>(() => {
+    try {
+      return new Set(
+        JSON.parse(localStorage.getItem(OPEN_BOOKS_KEY) ?? "[]") as string[]
+      );
+    } catch {
+      return new Set();
+    }
+  });
+  const toggle = (title: string) =>
+    setOpen(current => {
+      const next = new Set(current);
+      if (!next.delete(title)) next.add(title);
+      try {
+        localStorage.setItem(OPEN_BOOKS_KEY, JSON.stringify([...next]));
+      } catch {
+        // Storage can be unavailable (private window); the list still works.
+      }
+      return next;
+    });
+  return [open, toggle] as const;
+}
+
 /** Whole-module practice papers (untimed), laid out like the question-type section above it. */
 function FullPracticeTests({
   tests,
@@ -489,7 +519,11 @@ function FullPracticeTests({
     tests.some(test => test.module === item)
   );
   const [module, setModule] = useState<MockModule | null>(null);
-  const current = module && modules.includes(module) ? module : modules[0];
+  const [openBooks, toggleBook] = useOpenBooks();
+  const current =
+    module && modules.includes(module)
+      ? module
+      : modules.find(item => !isComingSoon(item));
   // One group per book: series in their usual order, newest book first, then Test 1, 2, 3…
   // Tests that belong to no book come last.
   const seriesRank = (test: StudentTest) => {
@@ -543,12 +577,13 @@ function FullPracticeTests({
               type="button"
               role="tab"
               aria-selected={current === item}
+              disabled={isComingSoon(item)}
               onClick={() => setModule(item)}
               className={cn(
-                "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition-colors",
+                "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50",
                 current === item
                   ? "border-ink bg-ink text-white"
-                  : "border-ink/15 hover:border-ink/40"
+                  : "border-ink/15 enabled:hover:border-ink/40"
               )}
             >
               <Icon className="h-4 w-4" aria-hidden="true" />
@@ -565,90 +600,119 @@ function FullPracticeTests({
         })}
       </div>
 
-      {Array.from(groups, ([title, items]) => (
-        <div key={title} className="mt-6">
-          {headed && <h3 className="mb-3 text-xl">{title}</h3>}
-          <ul className="rounded-[var(--radius-card)] bg-[var(--student-card)] ring-1 ring-ink/8">
-            {items.map((test, index) => {
-              const action = actionFor(test);
-              return (
-                <li
-                  key={test.id}
-                  className={cn(
-                    "flex flex-wrap items-center justify-between gap-4 px-5 py-4",
-                    index > 0 && "border-t border-ink/10"
-                  )}
+      {Array.from(groups, ([title, items], position) => {
+        // Without headings there is nothing to click, so the list is always shown.
+        const open = !headed || openBooks.has(title);
+        return (
+          <div key={title} className={position ? "mt-3" : "mt-6"}>
+            {headed && (
+              <h3>
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  onClick={() => toggleBook(title)}
+                  className="group flex w-full items-center gap-3 py-2 text-left"
                 >
-                  <div className="min-w-0 flex-1">
-                    <p className="font-medium">
-                      {/* The book is in the heading, so its tests only need their number. */}
-                      {test.series &&
-                      test.bookNumber &&
-                      test.testNumber &&
-                      test.title ===
-                        seriesModuleTitle(
-                          test.series,
-                          test.bookNumber,
-                          test.testNumber,
-                          test.module
-                        )
-                        ? `Test ${test.testNumber}`
-                        : test.title}
-                    </p>
-                    {test.description && (
-                      <p className="mt-0.5 line-clamp-2 text-sm text-ink/60">
-                        {test.description}
-                      </p>
+                  <span className="min-w-0 flex-1 truncate text-xl group-hover:text-brand-red">
+                    {title}
+                  </span>
+                  <span className="shrink-0 text-sm text-ink/60">
+                    {items.length} test{items.length === 1 ? "" : "s"}
+                  </span>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className={cn(
+                      "h-4 w-4 shrink-0 text-ink/60 transition-transform",
+                      !open && "-rotate-90"
                     )}
-                    <p className="mt-1 text-sm text-ink/60">
-                      {test.questionCount} question
-                      {test.questionCount === 1 ? "" : "s"}
-                      {test.bestBand !== null && (
-                        <>
-                          {" "}
-                          · Best band{" "}
-                          <strong className="text-ink">
-                            {formatBand(test.bestBand)}
-                          </strong>
-                        </>
+                  />
+                </button>
+              </h3>
+            )}
+            {open && (
+              <ul className="mt-2 rounded-[var(--radius-card)] bg-[var(--student-card)] ring-1 ring-ink/8">
+                {items.map((test, index) => {
+                  const action = actionFor(test);
+                  return (
+                    <li
+                      key={test.id}
+                      className={cn(
+                        "flex flex-wrap items-center justify-between gap-4 px-5 py-4",
+                        index > 0 && "border-t border-ink/10"
                       )}
-                      {test.lastAttempt && !test.inProgressAttemptId && (
-                        <>
-                          {" "}
-                          ·{" "}
-                          <Link
-                            href={`/student/attempts/${test.lastAttempt.id}`}
-                            className="underline"
-                          >
-                            Review last attempt
-                          </Link>
-                        </>
-                      )}
-                    </p>
-                  </div>
-                  {action ? (
-                    <button
-                      type="button"
-                      className="hv-btn hv-btn-dark"
-                      disabled={starting}
-                      onClick={action.run}
                     >
-                      <span className="hv-btn-label">
-                        <span>{action.label}</span>
-                        <span aria-hidden="true">{action.label}</span>
-                      </span>
-                    </button>
-                  ) : (
-                    <span className="text-sm text-ink/60">
-                      No attempts left
-                    </span>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
+                      <div className="min-w-0 flex-1">
+                        <p className="font-medium">
+                          {/* The book is in the heading, so its tests only need their number. */}
+                          {test.series &&
+                          test.bookNumber &&
+                          test.testNumber &&
+                          test.title ===
+                            seriesModuleTitle(
+                              test.series,
+                              test.bookNumber,
+                              test.testNumber,
+                              test.module
+                            )
+                            ? `Test ${test.testNumber}`
+                            : test.title}
+                        </p>
+                        {test.description && (
+                          <p className="mt-0.5 line-clamp-2 text-sm text-ink/60">
+                            {test.description}
+                          </p>
+                        )}
+                        <p className="mt-1 text-sm text-ink/60">
+                          {test.questionCount} question
+                          {test.questionCount === 1 ? "" : "s"}
+                          {test.bestBand !== null && (
+                            <>
+                              {" "}
+                              · Best band{" "}
+                              <strong className="text-ink">
+                                {formatBand(test.bestBand)}
+                              </strong>
+                            </>
+                          )}
+                          {test.lastAttempt && !test.inProgressAttemptId && (
+                            <>
+                              {" "}
+                              ·{" "}
+                              <Link
+                                href={`/student/attempts/${test.lastAttempt.id}`}
+                                className="underline"
+                              >
+                                Review last attempt
+                              </Link>
+                            </>
+                          )}
+                        </p>
+                      </div>
+                      {action ? (
+                        <button
+                          type="button"
+                          className="hv-btn hv-btn-dark"
+                          disabled={starting}
+                          onClick={action.run}
+                        >
+                          <span className="hv-btn-label">
+                            <span>{action.label}</span>
+                            <span aria-hidden="true">{action.label}</span>
+                          </span>
+                        </button>
+                      ) : (
+                        <span className="text-sm text-ink/60">
+                          No attempts left
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        );
+      })}
     </section>
   );
 }
@@ -698,9 +762,10 @@ function TestsHome({
         openTest.modes.exam.inProgressAttemptId ? "exam" : "practice"
       )
     : undefined;
+  const mocksClosed = MOCK_TESTS_COMING_SOON && libraryMode === "exam";
   const suggestedTest =
     continueTest ??
-    allTests.find(
+    (mocksClosed ? [] : allTests).find(
       test =>
         !isComingSoon(test.module) &&
         !test.attemptsUsed &&
@@ -957,7 +1022,19 @@ function TestsHome({
         )}
       </div>
 
-      {isLoading ? (
+      {mocksClosed ? (
+        <div className="mt-8 rounded-[var(--radius-card)] border border-dashed border-ink/20 bg-white/60 p-12 text-center">
+          <Timer
+            className="mx-auto h-8 w-8 text-brand-red"
+            aria-hidden="true"
+          />
+          <h2 className="mt-4 text-2xl">Coming soon</h2>
+          <p className="mt-2 text-ink/60">
+            Timed mock tests are on the way. Until then, keep going with
+            Practice.
+          </p>
+        </div>
+      ) : isLoading ? (
         <div className="py-20 text-center text-ink/60">Loading tests…</div>
       ) : allTests.length === 0 ? (
         <div className="mt-12 rounded-[var(--radius-card)] border border-dashed border-ink/20 bg-white/60 p-12 text-center">

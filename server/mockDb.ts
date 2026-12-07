@@ -54,6 +54,7 @@ import {
   practiceTypesInTest,
   questionNumbers,
   SPEAKING_COMING_SOON,
+  MOCK_TESTS_COMING_SOON,
   type MockModule,
   type MockQuestionType,
 } from "@shared/mock";
@@ -832,6 +833,11 @@ export async function startAttempt(
     throw new TRPCError({
       code: "FORBIDDEN",
       message: "Speaking tests are coming soon.",
+    });
+  if (MOCK_TESTS_COMING_SOON && mode === "exam")
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "Mock tests are coming soon.",
     });
 
   if (practiceType) {

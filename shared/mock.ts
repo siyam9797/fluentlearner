@@ -39,6 +39,12 @@ export type MockQuestionType =
  */
 export const SPEAKING_COMING_SOON = true;
 
+/**
+ * While true, the student Mock tests page shows "Coming soon" and no new timed exam can be
+ * started. Practice is unaffected. Set to false to open Mock tests to students.
+ */
+export const MOCK_TESTS_COMING_SOON = true;
+
 export const MODULE_LABELS: Record<MockModule, string> = {
   reading: "Reading",
   listening: "Listening",
