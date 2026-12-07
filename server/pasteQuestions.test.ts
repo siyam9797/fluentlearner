@@ -834,3 +834,52 @@ A B C
     });
   });
 });
+
+describe("matching headings", () => {
+  const headings = [
+    "Ensure the reward system is fair",
+    "Match rewards to individuals",
+    "Ensure targets are realistic",
+    "Link rewards to achievement",
+  ];
+  const copied = `Questions 14-18
+Practice this section only
+Reading Passage 2 contains six Key Points.
+
+Choose the correct heading for Key Points TWO to SIX from the list of headings below.
+
+i. ${headings[0]}
+
+ii. ${headings[1]}
+
+iii. ${headings[2]}
+
+iv. ${headings[3]}
+
+i\tii\tiii\tiv
+14 Key Point Two\t\t\t\t
+15 Key Point Three\t\t\t\t
+16 Key Point Four\t\t\t\t
+17 Key Point Five\t\t\t\t
+18 Key Point Six`;
+
+  it("reads the headings and the paragraphs to match", () => {
+    const result = parsePastedQuestions(copied);
+    if ("error" in result) throw new Error(result.error);
+    expect(result.count).toBe(5);
+    const [group] = result.groups;
+    expect(group.type).toBe("matching_headings");
+    expect(group.instruction).toBe(
+      "Reading Passage 2 contains six Key Points.\n\nChoose the correct heading for Key Points TWO to SIX from the list of headings below."
+    );
+    if (!("questions" in group)) throw new Error("no questions");
+    expect(group.questions.map(question => question.prompt)).toEqual([
+      "Key Point Two",
+      "Key Point Three",
+      "Key Point Four",
+      "Key Point Five",
+      "Key Point Six",
+    ]);
+    expect(group.questions[0].options).toEqual(headings);
+  });
+});

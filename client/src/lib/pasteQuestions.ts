@@ -6,6 +6,7 @@
 import {
   choiceSelectionCount,
   hasOptionBox,
+  optionIndex,
   type MockQuestionType,
 } from "@shared/mock";
 
@@ -217,6 +218,9 @@ function fieldType(lines: string[]): MockQuestionType | null {
     return `${picture[1].toLowerCase()}_labeling` as MockQuestionType;
   // A completion task with a word box is not a matching set.
   if (lines.some(line => /^complete the /i.test(line))) return null;
+  // Headings are numbered i, ii, iii…, which the other matching sets are not.
+  if (/\b(correct|suitable) headings?\b|\blist of headings\b/i.test(all))
+    return "matching_headings";
   // "Which section contains…?": the answers are the passage's paragraph letters.
   if (/\bwhich (paragraph|section) contains\b/i.test(all))
     return "matching_information";
@@ -331,6 +335,76 @@ function parseMatching(all: string[]): PasteResult {
       },
     ],
     count: questions.length,
+  };
+}
+
+/** The row of column letters printed over a matching grid: "i ii iii iv". */
+const ROMAN_ROW = /^i(\s+[ivx]+)+$/i;
+
+/** Matching Headings: a list numbered i, ii, iii… and the numbered paragraphs to match to it. */
+function parseHeadings(all: string[]): PasteResult {
+  const slotted = all.some(line => /^drop answer here$/i.test(line));
+  const lines = all.filter(line => line && !/^drop answer here$/i.test(line));
+  const instruction: string[] = [];
+  const headings: string[] = [];
+  const prompts: string[] = [];
+  let expected: number | null = null;
+  let columns = 0;
+
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index];
+    if (ROMAN_ROW.test(line)) {
+      columns = line.split(/\s+/).length;
+      continue;
+    }
+    if (/^list of headings:?$/i.test(line)) continue;
+    const heading = /^([ivx]+)(?:[.)]\s*|\s+|$)(.*)$/i.exec(line);
+    if (
+      heading &&
+      !prompts.length &&
+      optionIndex("matching_headings", heading[1]) === headings.length
+    ) {
+      // A numeral on its own line has its heading on the next one.
+      let value = heading[2];
+      while (!value && index + 1 < lines.length) value = lines[++index];
+      headings.push(value);
+      continue;
+    }
+    const start = /^(\d{1,2})(?:[.)]?\s+(.*))?$/.exec(line);
+    if (start && (expected === null || Number(start[1]) === expected)) {
+      expected = Number(start[1]) + 1;
+      let prompt = start[2] ?? "";
+      // Drag-and-drop pages print the paragraph's name above its number.
+      if (!prompt && slotted) {
+        prompt = lines[index - 1] ?? "";
+        if (instruction.at(-1) === prompt) instruction.pop();
+      }
+      while (!prompt && index + 1 < lines.length) prompt = lines[++index];
+      prompts.push(prompt);
+      continue;
+    }
+    if (!prompts.length && !headings.length) instruction.push(line);
+  }
+
+  if (!prompts.length)
+    return { error: "No numbered questions found in the headings set." };
+  // Headings that couldn't be copied are left empty, to be typed in the editor.
+  const range = /\bi\s*(?:-|–|—|to)\s*([ivx]+)\b/i.exec(instruction.join(" "));
+  const length =
+    headings.length ||
+    columns ||
+    (range ? optionIndex("matching_headings", range[1]) + 1 : prompts.length);
+  const options = Array.from({ length }, (_, index) => headings[index] ?? "");
+  return {
+    groups: [
+      {
+        type: "matching_headings",
+        instruction: instruction.join("\n\n"),
+        questions: prompts.map(prompt => ({ prompt, options: [...options] })),
+        count: prompts.length,
+      },
+    ],
+    count: prompts.length,
   };
 }
 
@@ -496,7 +570,9 @@ export function parsePastedQuestions(text: string): PasteResult {
       ? parseCompletion(lines)
       : type === "matching"
         ? parseMatching(lines)
-        : parseFields(lines, type);
+        : type === "matching_headings"
+          ? parseHeadings(lines)
+          : parseFields(lines, type);
     if ("error" in result) return result;
     groups.push(...result.groups);
   }
