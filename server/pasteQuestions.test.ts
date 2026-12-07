@@ -883,3 +883,34 @@ i\tii\tiii\tiv
     expect(group.questions[0].options).toEqual(headings);
   });
 });
+
+describe("a long box of responses", () => {
+  const responses = Array.from(
+    { length: 16 },
+    (_, index) => `Response number ${index + 1}.`
+  );
+  const letter = (index: number) => String.fromCharCode(65 + index);
+  const copied = `Questions 9-10
+Practice this section only
+The box below gives a list of responses A-P to the questionnaire.
+
+Answer the following questions by choosing the correct responses A-P.
+
+${responses.map((text, index) => `${letter(index)}. ${text}`).join("\n\n")}
+
+${responses.map((_, index) => letter(index)).join("\t")}
+9 Where were the rainforests?\t\t\t
+10 Why are they important?`;
+
+  it("reads all sixteen as matching options", () => {
+    const result = parsePastedQuestions(copied);
+    if ("error" in result) throw new Error(result.error);
+    expect(result.count).toBe(2);
+    const [group] = result.groups;
+    expect(group.type).toBe("matching");
+    expect("questions" in group && group.questions[0]).toEqual({
+      prompt: "Where were the rainforests?",
+      options: responses,
+    });
+  });
+});

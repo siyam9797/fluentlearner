@@ -47,7 +47,7 @@ const INSTRUCTION =
 const UNSUPPORTED =
   /^complete\b.*\bfrom the box\b|^choose\b.*\bfrom the box below\b.*\bgaps?\b/i;
 const MATCHING =
-  /^(match\b|classify\b|look at the following)|\banswers? from the box\b|\bmatch each\b/im;
+  /^(match\b|classify\b|look at the following)|\banswers? from the box\b|\bmatch each\b|\bbox below gives a list\b|\bby choosing the correct responses?\b/im;
 /** Lines the source page adds around the questions. */
 const NOISE = /^(practice this section only|drag an option\b.*)$/i;
 const WORD_LIMIT =
@@ -109,8 +109,7 @@ function parseCompletion(all: string[]): PasteResult {
     const group = groups.at(-1);
     if (!group)
       return {
-        error:
-          "Start your selection at the instruction, e.g. “Complete the notes below.”",
+        error: `Couldn’t tell the question type of the set starting “${line}”. Start your selection at its instruction, e.g. “Complete the notes below.”`,
       };
     // A printed word list: "A     trees<tab>B     endangered species<tab>…".
     if (!group.blocks.length && hasOptionBox(group.type)) {
@@ -254,7 +253,7 @@ function fieldType(lines: string[]): MockQuestionType | null {
     return "matching";
   // A lettered list over a row of those letters ("A B C"): numbered statements to sort into it.
   if (
-    /^A(\s+[B-J])+$/m.test(all) &&
+    /^A(\s+[B-Z])+$/m.test(all) &&
     /^A[.)]?\s+\S{2,}/m.test(all) &&
     /^\d{1,2}[.)]?\s+\S/m.test(all)
   )
@@ -284,7 +283,7 @@ function parseMatching(all: string[]): PasteResult {
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index];
     if (!line) continue;
-    const option = /^([A-J])(?:[.)]\s*(.*))?$/.exec(line);
+    const option = /^([A-Z])(?:[.)]\s*(.*))?$/.exec(line);
     if (option && option[1] === String.fromCharCode(65 + box.length)) {
       let value = option[2] ?? "";
       while (!value && index + 1 < lines.length) value = lines[++index];
