@@ -573,10 +573,11 @@ export const PAPER_LAYOUT: Record<
 
 /**
  * Most questions one part or passage may hold. Listening is 10 each. A Reading passage is usually
- * 13, 13 then 14, but some papers differ (13, 14, 13), so any passage takes up to 14.
+ * 13 or 14, but older books vary more (13, 14, 13 or 15 in one passage), so it has room to spare:
+ * the paper's 40 in total is what holds.
  */
 export function sectionCapacity(module: "listening" | "reading") {
-  return module === "listening" ? 10 : 14;
+  return module === "listening" ? 10 : 20;
 }
 
 /**

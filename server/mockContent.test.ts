@@ -51,14 +51,14 @@ describe("module content indicators", () => {
 });
 
 describe("questions per passage", () => {
-  it("allows a 13, 14, 13 Reading paper", () => {
-    expect(sectionLimit("reading", [13, 0, 0], 1)).toBe(14);
-    expect(sectionLimit("reading", [13, 14, 0], 2)).toBe(13);
+  it("allows uneven Reading papers, such as a 15-question passage", () => {
+    expect(sectionLimit("reading", [13, 0, 0], 1)).toBe(20);
+    expect(sectionLimit("reading", [13, 15, 0], 2)).toBe(12);
   });
 
   it("keeps a Reading paper at 40 and Listening at 10 a part", () => {
     expect(sectionLimit("reading", [13, 13, 0], 2)).toBe(14);
-    expect(sectionLimit("reading", [14, 14, 0], 2)).toBe(12);
+    expect(sectionLimit("reading", [20, 20, 0], 2)).toBe(0);
     expect(sectionLimit("listening", [0, 0, 0, 0], 0)).toBe(10);
   });
 });
