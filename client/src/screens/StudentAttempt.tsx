@@ -43,7 +43,7 @@ import {
 import { renderRichHtml } from "@/lib/richHtml";
 import { ExamPreviewContext } from "@/lib/examPreview";
 import { formatInstruction } from "@/components/InstructionInput";
-import { isRichInstruction } from "@shared/instructionText";
+import { isRichInstruction, splitTitles } from "@shared/instructionText";
 import { canAccessStudentDashboard } from "@shared/roles";
 import {
   bookSeries,
@@ -527,6 +527,12 @@ function OptionList({
 }
 
 /** Matching questions shown as in the paper: items with drop boxes, and the option box beside them. */
+/** The title over a set's option list or its questions; nothing when it has none. */
+function SetTitle({ children }: { children: string }) {
+  if (!children) return null;
+  return <h3 className="mb-3 text-lg font-bold text-ink">{children}</h3>;
+}
+
 function MatchingGroup({
   questions,
   numbers,
@@ -548,6 +554,7 @@ function MatchingGroup({
   const [active, setActive] = selected ?? [ownActive, setOwnActive];
   // Sentence endings: the beginnings first, then the endings in a full-width box below.
   const stacked = questions[0].type === "matching_sentence_endings";
+  const titles = splitTitles(questions[0].instruction ?? "");
   const options = (questions[0].options ?? []).map((label, index) => ({
     letter: optionKey(questions[0].type, index),
     label,
@@ -572,6 +579,7 @@ function MatchingGroup({
             {formatInstruction(questions[0].instruction)}
           </div>
         )}
+        <SetTitle>{titles.options}</SetTitle>
         <ul className="mb-6 flex flex-col gap-2 text-lg">
           {options.map(option => (
             <li key={option.letter}>
@@ -612,42 +620,46 @@ function MatchingGroup({
             : "gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
         )}
       >
-        <ul className={cn("flex flex-col", stacked ? "gap-7" : "gap-4")}>
-          {questions.map(question => {
-            const number = numbers.get(question.id)!;
-            const value = answers[question.id]?.response ?? "";
-            return (
-              <li
-                key={question.id}
-                id={`question-${question.id}`}
-                className={cn(
-                  "flex scroll-mt-40 flex-wrap items-center gap-y-2 text-lg",
-                  stacked ? "gap-x-2" : "gap-x-4"
-                )}
-              >
-                <span className="flex items-center gap-2">
-                  <span className="text-ink/50">•</span>
-                  {question.prompt}
-                </span>
-                <AnswerDropBox
-                  number={number}
-                  value={value}
-                  label={labelFor(value)}
-                  active={active === question.id}
-                  onToggle={() =>
-                    setActive(current =>
-                      current === question.id ? null : question.id
-                    )
-                  }
-                  onDrop={letter => assign(question.id, letter)}
-                  onClear={() => onChange(question.id, "")}
-                />
-              </li>
-            );
-          })}
-        </ul>
+        <div>
+          <SetTitle>{titles.items}</SetTitle>
+          <ul className={cn("flex flex-col", stacked ? "gap-7" : "gap-4")}>
+            {questions.map(question => {
+              const number = numbers.get(question.id)!;
+              const value = answers[question.id]?.response ?? "";
+              return (
+                <li
+                  key={question.id}
+                  id={`question-${question.id}`}
+                  className={cn(
+                    "flex scroll-mt-40 flex-wrap items-center gap-y-2 text-lg",
+                    stacked ? "gap-x-2" : "gap-x-4"
+                  )}
+                >
+                  <span className="flex items-center gap-2">
+                    <span className="text-ink/50">•</span>
+                    {question.prompt}
+                  </span>
+                  <AnswerDropBox
+                    number={number}
+                    value={value}
+                    label={labelFor(value)}
+                    active={active === question.id}
+                    onToggle={() =>
+                      setActive(current =>
+                        current === question.id ? null : question.id
+                      )
+                    }
+                    onDrop={letter => assign(question.id, letter)}
+                    onClear={() => onChange(question.id, "")}
+                  />
+                </li>
+              );
+            })}
+          </ul>
+        </div>
 
         <div className="rounded-[var(--radius-card)] border border-ink/10 bg-[var(--student-card)] p-4">
+          <SetTitle>{titles.options}</SetTitle>
           <p className="mb-3 text-sm italic text-ink/70">
             {stacked
               ? "Drag and drop an option to fill in each blank."
@@ -762,6 +774,7 @@ function LabelingGroup({
   // Without an image, the worded list sits above a full-width grid (Matching Features).
   const listAbove = !imageUrl && worded.length > 0;
   const hasPrompts = questions.some(question => question.prompt?.trim());
+  const titles = splitTitles(questions[0].instruction ?? "");
   return (
     <div>
       {questions[0].instruction && (
@@ -769,6 +782,7 @@ function LabelingGroup({
           {formatInstruction(questions[0].instruction)}
         </div>
       )}
+      {listAbove && <SetTitle>{titles.options}</SetTitle>}
       {listAbove && (
         <ul className="mb-8 flex flex-col gap-4 text-lg">
           {entries.map(({ key, text }) => (
@@ -793,6 +807,11 @@ function LabelingGroup({
                 className="w-full rounded-[var(--radius-control)] bg-white"
               />
             )}
+            {worded.length > 0 && titles.options && (
+              <div className="mt-4">
+                <SetTitle>{titles.options}</SetTitle>
+              </div>
+            )}
             {worded.length > 0 && (
               <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-lg">
                 {entries.map(({ key, text }) => (
@@ -806,6 +825,7 @@ function LabelingGroup({
           </div>
         )}
         <div className="overflow-x-auto">
+          <SetTitle>{titles.items}</SetTitle>
           <table
             className={cn(
               "border-collapse bg-white text-lg",

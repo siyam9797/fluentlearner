@@ -6,6 +6,7 @@ import { renderRichHtml } from "@/lib/richHtml";
 import {
   instructionHtml,
   isRichInstruction,
+  splitTitles,
   storedInstruction,
 } from "@shared/instructionText";
 
@@ -41,15 +42,16 @@ export default function InstructionInput({
 
 /** Renders an instruction: **bold** runs of plain text, or the rich editor's content. */
 export function formatInstruction(
-  text: string | null | undefined
+  instruction: string | null | undefined
 ): ReactNode[] {
-  if (isRichInstruction(text ?? ""))
+  const { text } = splitTitles(instruction ?? "");
+  if (isRichInstruction(text))
     return [
       <div key="rich" className="rich-layout whitespace-normal">
-        {renderRichHtml(text!)}
+        {renderRichHtml(text)}
       </div>,
     ];
-  return (text ?? "").split(/(\*\*[^*]+\*\*)/g).map((part, index) =>
+  return text.split(/(\*\*[^*]+\*\*)/g).map((part, index) =>
     /^\*\*[^*]+\*\*$/.test(part) ? (
       <strong key={index} className="font-bold text-ink">
         {part.slice(2, -2)}

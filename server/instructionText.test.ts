@@ -3,6 +3,8 @@ import {
   instructionHtml,
   instructionPlainText,
   storedInstruction,
+  joinTitles,
+  splitTitles,
 } from "@shared/instructionText";
 
 describe("instruction storage", () => {
@@ -16,5 +18,18 @@ describe("instruction storage", () => {
     expect(storedInstruction(html)).toBe(html);
     expect(instructionHtml(html)).toBe(html);
     expect(instructionPlainText(html)).toBe("Look at the diagram.");
+  });
+});
+
+describe("set titles", () => {
+  it("round-trips optional titles without showing them as text", () => {
+    const stored = joinTitles("Choose SIX answers.", "Information", "");
+    expect(splitTitles(stored)).toEqual({
+      text: "Choose SIX answers.",
+      options: "Information",
+      items: "",
+    });
+    expect(instructionPlainText(stored)).toBe("Choose SIX answers.");
+    expect(joinTitles("Text", "", "")).toBe("Text");
   });
 });

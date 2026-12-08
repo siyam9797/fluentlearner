@@ -36,6 +36,7 @@ import { useUploadProgress } from "@/lib/uploadProgress";
 import UploadProgress from "@/components/UploadProgress";
 import { useLocation, useSearch } from "@/lib/router";
 import { fileToBase64 } from "@/lib/fileToBase64";
+import { splitTitles, joinTitles } from "@shared/instructionText";
 import {
   AUTO_MARKED_TYPES,
   BUILDER_QUESTION_TYPES,
@@ -1180,6 +1181,12 @@ function MatchingGroupEditor({
   onRetype: (type: MockQuestionType) => void;
 }) {
   const [first] = questions;
+  const titles = splitTitles(first.instruction);
+  const setInstruction = (text: string, options: string, items: string) =>
+    onChange([
+      { ...first, instruction: joinTitles(text, options, items) },
+      ...questions.slice(1),
+    ]);
   const labeling = GRID_LABELING_TYPES.includes(first.type);
   const lettersOnly = LETTER_ONLY_TYPES.includes(first.type);
   const words = MATCHING_WORDS[first.type];
@@ -1257,10 +1264,8 @@ function MatchingGroupEditor({
 
       <Field label="Instructions" className="mb-4">
         <InstructionInput
-          value={first.instruction}
-          onChange={instruction =>
-            onChange([{ ...first, instruction }, ...questions.slice(1)])
-          }
+          value={titles.text}
+          onChange={text => setInstruction(text, titles.options, titles.items)}
         />
       </Field>
 
@@ -1371,6 +1376,18 @@ function MatchingGroupEditor({
               >
                 Students write words instead of choosing letters
               </button>
+            )}
+            {!lettersOnly && (
+              <Field label="Options title (optional)">
+                <input
+                  className={inputClass}
+                  value={titles.options}
+                  placeholder="e.g. Information"
+                  onChange={e =>
+                    setInstruction(titles.text, e.target.value, titles.items)
+                  }
+                />
+              </Field>
             )}
             {ownList ? (
               <div className="space-y-2">
@@ -1543,6 +1560,16 @@ function MatchingGroupEditor({
           </div>
 
           <div className="space-y-2">
+            <Field label="Questions title (optional)">
+              <input
+                className={inputClass}
+                value={titles.items}
+                placeholder="e.g. Excursions"
+                onChange={e =>
+                  setInstruction(titles.text, titles.options, e.target.value)
+                }
+              />
+            </Field>
             <span className="block text-sm font-medium text-gray-700">
               {words
                 ? `${words.items} · correct ${words.answer}`
@@ -1703,8 +1730,14 @@ function retypeQuestions(
           ? ["", "", "", ""]
           : ["", "", ""];
   // Swap the standard wording; instructions the admin wrote themselves stay.
+  const titles = splitTitles(first.instruction);
   const standard =
-    !first.instruction.trim() || first.instruction === instructions[first.type];
+    !titles.text.trim() || titles.text === instructions[first.type];
+  const text = standard ? (instructions[type] ?? titles.text) : titles.text;
+  // Only matching and labeling sets show titles.
+  const instruction = isGroupedType(type)
+    ? joinTitles(text, titles.options, titles.items)
+    : text;
   return questions.map((question, index) => ({
     ...question,
     type,
@@ -1715,10 +1748,7 @@ function retypeQuestions(
     options: [...options],
     answers: [],
     points: Math.max(1, choiceSelectionCount(type)),
-    instruction:
-      index === 0 && standard
-        ? (instructions[type] ?? question.instruction)
-        : question.instruction,
+    instruction: index === 0 ? instruction : question.instruction,
   }));
 }
 

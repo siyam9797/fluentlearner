@@ -3,6 +3,24 @@
  * they use anything more (a picture, table, list…), the rich editor's HTML.
  */
 
+/*
+ * A matching or labeling set can have its own titles over the option list and over the questions
+ * ("Information", "Excursions"). They travel at the end of the set's instruction.
+ */
+const TITLES = /<!--titles:([^>]*?)-->\s*$/;
+
+export function splitTitles(value: string) {
+  const match = TITLES.exec(value);
+  if (!match) return { text: value, options: "", items: "" };
+  const [options = "", items = ""] = decodeURIComponent(match[1]).split("\n");
+  return { text: value.slice(0, match.index), options, items };
+}
+
+export function joinTitles(text: string, options: string, items: string) {
+  if (!options && !items) return text;
+  return `${text}<!--titles:${encodeURIComponent(`${options}\n${items}`)}-->`;
+}
+
 export const isRichInstruction = (value: string) =>
   /^\s*<(p|h2|h3|ul|ol|table|img)\b/i.test(value);
 
@@ -46,7 +64,8 @@ export function storedInstruction(html: string) {
 }
 
 /** The words alone, for anything that reads an instruction as text. */
-export function instructionPlainText(value: string) {
+export function instructionPlainText(instruction: string) {
+  const { text: value } = splitTitles(instruction);
   if (!isRichInstruction(value)) return value;
   return unescapeHtml(
     value
