@@ -327,6 +327,45 @@ export function optionIndex(type: MockQuestionType, key: string) {
   return key.trim().length === 1 && code >= 0 ? code : -1;
 }
 
+/** A map or plan list may use its own codes instead of A, B, C: "CL. Computer Laboratory". */
+export const hasOwnCodes = (type: MockQuestionType) =>
+  type === "map_labeling" || type === "plan_labeling";
+
+/** The code and name of a list entry; plain letters ("A") have no code of their own. */
+export function splitCodedOption(option: string) {
+  const dot = option.indexOf(".");
+  return dot < 0
+    ? { code: "", name: option }
+    : {
+        code: option.slice(0, dot).trim(),
+        name: option.slice(dot + 1).replace(/^ /, ""),
+      };
+}
+
+/** What students choose for each option (the answer key), with the text listed beside it. */
+export function optionEntries(type: MockQuestionType, options: string[]) {
+  const coded =
+    hasOwnCodes(type) && options.every(option => splitCodedOption(option).code);
+  return options.map((option, index) => {
+    if (!coded) return { key: optionKey(type, index), text: option };
+    const { code, name } = splitCodedOption(option);
+    return { key: code, text: name };
+  });
+}
+
+/** An answer as shown in the review: "CL. Computer Laboratory", or just "A" on a map. */
+export function answerLabel(
+  type: MockQuestionType,
+  options: string[] | null | undefined,
+  value: string
+) {
+  const entry = optionEntries(type, options ?? []).find(
+    ({ key }) => key.toLowerCase() === value.trim().toLowerCase()
+  );
+  const text = entry?.text ?? "";
+  return text && text !== value ? `${value}. ${text}` : value;
+}
+
 /** Lower-case, trim, collapse spaces and strip surrounding punctuation. */
 export function normalizeAnswer(value: string) {
   return value
@@ -572,13 +611,11 @@ export const PAPER_LAYOUT: Record<
 };
 
 /**
- * Most questions one part or passage may hold. Listening is 10 each. A Reading passage is usually
- * 13 or 14, but older books vary more (13, 14, 13 or 15 in one passage), so it has room to spare:
+ * Most questions one part or passage may hold. A Listening part is usually 10 and a Reading passage
+ * 13 or 14, but older books vary more (13 in a part, 15 in a passage), so there is room to spare:
  * the paper's 40 in total is what holds.
  */
-export function sectionCapacity(module: "listening" | "reading") {
-  return module === "listening" ? 10 : 20;
-}
+export const SECTION_CAPACITY = 20;
 
 /**
  * How many questions the part at `index` may hold, given how many each part has now:
@@ -594,7 +631,7 @@ export function sectionLimit(
     (sum, count, at) => (at === index ? sum : sum + count),
     0
   );
-  return Math.max(0, Math.min(sectionCapacity(module), total - elsewhere));
+  return Math.max(0, Math.min(SECTION_CAPACITY, total - elsewhere));
 }
 
 /** "(a) large house" → ["a large house", "large house"] — Cambridge keys bracket optional words. */

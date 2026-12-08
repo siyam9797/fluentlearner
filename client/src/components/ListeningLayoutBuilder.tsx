@@ -90,7 +90,7 @@ export default function ListeningLayoutBuilder({
   labelingMedia,
   types = LISTENING_QUESTION_TYPES,
   typeInstructions = LISTENING_TYPE_INSTRUCTIONS,
-  maxQuestions = 10,
+  maxQuestions = 20,
   sectionWord = "part",
 }: Props) {
   const [selectedType, setSelectedType] = useState<MockQuestionType | "">("");

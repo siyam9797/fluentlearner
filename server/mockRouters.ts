@@ -35,7 +35,11 @@ import {
   canCreateUserWithRole,
   canManageAccountOf,
 } from "@shared/roles";
-import { BOOK_SERIES_KEYS, choiceSelectionCount } from "@shared/mock";
+import {
+  BOOK_SERIES_KEYS,
+  choiceSelectionCount,
+  sectionLimit,
+} from "@shared/mock";
 import { parseDriveLink } from "@shared/googleDrive";
 import { isAiGradingConfigured, runAiEvaluation } from "./aiGrading";
 
@@ -168,17 +172,20 @@ export const mockTestsRouter = router({
         })
         .superRefine(({ test, sections }, ctx) => {
           if (test.module !== "listening") return;
-          sections.forEach((section, index) => {
-            const count = section.questions.reduce(
+          const counts = sections.map(section =>
+            section.questions.reduce(
               (total, question) =>
                 total + Math.max(1, choiceSelectionCount(question.type)),
               0
-            );
-            if (count > 10)
+            )
+          );
+          sections.forEach((section, index) => {
+            const limit = sectionLimit("listening", counts, index);
+            if (counts[index] > limit)
               ctx.addIssue({
                 code: "custom",
                 path: ["sections", index, "questions"],
-                message: `${section.title} cannot contain more than 10 questions`,
+                message: `${section.title} cannot contain more than ${limit} questions`,
               });
           });
         })

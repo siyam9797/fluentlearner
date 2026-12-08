@@ -48,6 +48,7 @@ import { canAccessStudentDashboard } from "@shared/roles";
 import {
   bookSeries,
   bookTitle,
+  answerLabel,
   CHOICE_SELECTION_COUNTS,
   questionNumberCount,
   FIXED_CHOICES,
@@ -57,6 +58,7 @@ import {
   isCompletionType,
   isAutoMarkedModule,
   optionIndex,
+  optionEntries,
   optionKey,
   optionLetter,
   practiceTypeInfo,
@@ -701,7 +703,8 @@ function LabelingGroup({
   onChange: (questionId: number, value: string) => void;
 }) {
   const options = questions[0].options ?? [];
-  const letters = options.map((_, index) => optionLetter(index));
+  const entries = optionEntries(questions[0].type, options);
+  const letters = entries.map(entry => entry.key);
 
   // Written answers: the image, then a box for each numbered label.
   if (!options.length) {
@@ -750,10 +753,11 @@ function LabelingGroup({
     );
   }
   // Diagram labeling and Matching Features: the options have text, listed with the grid.
+  // A map's own codes (CL, DO…) are listed with their names the same way.
   const worded =
     questions[0].type === "matching_features"
-      ? options.filter(option => option.trim())
-      : options.filter(option => option.trim() && option.trim().length > 1);
+      ? entries.filter(({ text }) => text.trim())
+      : entries.filter(({ text }) => text.trim().length > 1);
   // Without an image, the worded list sits above a full-width grid (Matching Features).
   const listAbove = !imageUrl && worded.length > 0;
   const hasPrompts = questions.some(question => question.prompt?.trim());
@@ -766,9 +770,9 @@ function LabelingGroup({
       )}
       {listAbove && (
         <ul className="mb-8 flex flex-col gap-4 text-lg">
-          {options.map((option, index) => (
-            <li key={index}>
-              {optionLetter(index)}. {option}
+          {entries.map(({ key, text }) => (
+            <li key={key}>
+              {key}. {text}
             </li>
           ))}
         </ul>
@@ -790,12 +794,10 @@ function LabelingGroup({
             )}
             {worded.length > 0 && (
               <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-lg">
-                {options.map((option, index) => (
-                  <li key={index}>
-                    <span className="mr-2 text-ink/60">
-                      {optionLetter(index)}.
-                    </span>
-                    {option}
+                {entries.map(({ key, text }) => (
+                  <li key={key}>
+                    <span className="mr-2 text-ink/60">{key}.</span>
+                    {text}
                   </li>
                 ))}
               </ul>
@@ -2868,9 +2870,8 @@ function AttemptResult({ view }: { view: View }) {
                                 ? q.options?.length
                                   ? a.response
                                       .split(",")
-                                      .map(
-                                        value =>
-                                          `${value}. ${q.options?.[optionIndex(q.type, value)] ?? ""}`
+                                      .map(value =>
+                                        answerLabel(q.type, q.options, value)
                                       )
                                       .join("; ")
                                   : a.response

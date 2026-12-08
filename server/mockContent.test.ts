@@ -56,9 +56,10 @@ describe("questions per passage", () => {
     expect(sectionLimit("reading", [13, 15, 0], 2)).toBe(12);
   });
 
-  it("keeps a Reading paper at 40 and Listening at 10 a part", () => {
+  it("keeps a paper at 40, with room for a 13-question Listening part", () => {
     expect(sectionLimit("reading", [13, 13, 0], 2)).toBe(14);
     expect(sectionLimit("reading", [20, 20, 0], 2)).toBe(0);
-    expect(sectionLimit("listening", [0, 0, 0, 0], 0)).toBe(10);
+    expect(sectionLimit("listening", [0, 0, 0, 0], 0)).toBe(20);
+    expect(sectionLimit("listening", [13, 10, 10, 0], 3)).toBe(7);
   });
 });

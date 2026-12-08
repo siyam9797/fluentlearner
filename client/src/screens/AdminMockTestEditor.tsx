@@ -49,7 +49,7 @@ import {
   MODULE_LABELS,
   MODULE_QUESTION_TYPES,
   PAPER_LAYOUT,
-  sectionCapacity,
+  SECTION_CAPACITY,
   sectionLimit,
   QUESTION_TYPE_LABELS,
   READING_TYPE_INSTRUCTIONS,
@@ -60,8 +60,11 @@ import {
   questionNumberCount,
   isCompletionType,
   isAutoMarkedModule,
+  optionEntries,
   optionKey,
   optionLetter,
+  hasOwnCodes,
+  splitCodedOption,
   parseAnswerKey,
   type MockFormat,
   type MockModule,
@@ -1180,6 +1183,31 @@ function MatchingGroupEditor({
   const key = (index: number) => optionKey(first.type, index);
   const diagram = first.type === "diagram_labeling";
   const options = first.options;
+  const keys = optionEntries(first.type, options).map(entry => entry.key);
+  // A map or plan with its own list: "CL. Computer Laboratory" instead of letters on the image.
+  const ownList =
+    hasOwnCodes(first.type) &&
+    options.some((option, i) => option !== optionLetter(i));
+  const rows = options.map(splitCodedOption);
+  /** Saves the list; each answer follows its code when the code is renamed or removed. */
+  const setRows = (next: typeof rows, removed = -1) => {
+    const codes = rows.map(row => row.code);
+    const kept = codes.filter((_, i) => i !== removed);
+    onChange(
+      questions.map(question => ({
+        ...question,
+        options: next.map(row => `${row.code}. ${row.name}`),
+        answers: question.answers.flatMap(answer => {
+          const at = codes.indexOf(answer);
+          // Left alone while two rows share the code, which happens mid-typing ("S", "SAR").
+          if (at < 0 || codes.lastIndexOf(answer) !== at) return [answer];
+          if (at === removed) return [];
+          const code = next[kept.indexOf(answer)]?.code;
+          return code ? [code] : [];
+        }),
+      }))
+    );
+  };
   // A map, plan or diagram can be answered with written words instead of letters: no option list.
   const written = labeling && options.length === 0;
   const useLetters = () =>
@@ -1345,26 +1373,126 @@ function MatchingGroupEditor({
                 Students write words instead of choosing letters
               </button>
             )}
-            {lettersOnly ? (
-              <Field
-                label={words?.options ?? "Letters on the image"}
-                hint="Students choose from these letters for every item."
-              >
-                <AdminSelect
-                  value={options.length}
-                  onChange={e =>
-                    setOptions(mapLetters(Number(e.target.value)), true)
-                  }
-                >
-                  {Array.from({ length: 11 }, (_, index) => index + 2).map(
-                    count => (
-                      <option key={count} value={count}>
-                        A–{optionLetter(count - 1)} ({count} letters)
-                      </option>
-                    )
+            {ownList ? (
+              <div className="space-y-2">
+                <span className="block text-sm font-medium text-gray-700">
+                  List of places
+                </span>
+                {rows.map((row, i) => (
+                  <div key={i} className="flex items-center gap-2">
+                    <input
+                      className={cn(inputClass, "w-20 shrink-0 font-bold")}
+                      value={row.code}
+                      maxLength={4}
+                      placeholder="CL"
+                      aria-label={`Code ${i + 1}`}
+                      onChange={e =>
+                        setRows(
+                          rows.map((item, j) =>
+                            j === i
+                              ? {
+                                  ...item,
+                                  code: e.target.value
+                                    .replace(/[.,\s]/g, "")
+                                    .toUpperCase(),
+                                }
+                              : item
+                          )
+                        )
+                      }
+                    />
+                    <input
+                      className={inputClass}
+                      value={row.name}
+                      placeholder="Computer Laboratory"
+                      aria-label={`Name ${i + 1}`}
+                      onChange={e =>
+                        setOptions(
+                          options.map((option, j) =>
+                            j === i ? `${row.code}. ${e.target.value}` : option
+                          )
+                        )
+                      }
+                    />
+                    {rows.length > 2 && (
+                      <button
+                        type="button"
+                        className="rounded p-1.5 hover:bg-red-50"
+                        aria-label={`Remove row ${i + 1}`}
+                        onClick={() =>
+                          setRows(
+                            rows.filter((_, j) => j !== i),
+                            i
+                          )
+                        }
+                      >
+                        <X className="h-4 w-4 text-red-500" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+                <div className="flex flex-wrap gap-4">
+                  {rows.length < 12 && (
+                    <button
+                      type="button"
+                      className="text-sm font-medium text-red-600 hover:underline"
+                      onClick={() => setOptions([...options, ". "])}
+                    >
+                      + Add place
+                    </button>
                   )}
-                </AdminSelect>
-              </Field>
+                  <button
+                    type="button"
+                    className="text-sm font-medium text-red-600 hover:underline"
+                    onClick={() =>
+                      confirm(
+                        "Use letters on the image instead? The list and answers will be cleared."
+                      ) && setOptions(mapLetters(6), true)
+                    }
+                  >
+                    Use letters A, B, C instead
+                  </button>
+                </div>
+              </div>
+            ) : lettersOnly ? (
+              <div className="space-y-2">
+                <Field
+                  label={words?.options ?? "Letters on the image"}
+                  hint="Students choose from these letters for every item."
+                >
+                  <AdminSelect
+                    value={options.length}
+                    onChange={e =>
+                      setOptions(mapLetters(Number(e.target.value)), true)
+                    }
+                  >
+                    {Array.from({ length: 11 }, (_, index) => index + 2).map(
+                      count => (
+                        <option key={count} value={count}>
+                          A–{optionLetter(count - 1)} ({count} letters)
+                        </option>
+                      )
+                    )}
+                  </AdminSelect>
+                </Field>
+                {hasOwnCodes(first.type) && (
+                  <button
+                    type="button"
+                    className="text-sm font-medium text-red-600 hover:underline"
+                    onClick={() =>
+                      confirm(
+                        "Use your own list? The answers you set will be cleared."
+                      ) &&
+                      setOptions(
+                        Array.from({ length: 5 }, () => ". "),
+                        true
+                      )
+                    }
+                  >
+                    Use your own list (e.g. CL Computer Laboratory)
+                  </button>
+                )}
+              </div>
             ) : (
               <div className="space-y-2">
                 <span className="block text-sm font-medium text-gray-700">
@@ -1465,11 +1593,14 @@ function MatchingGroupEditor({
                         aria-label={`Correct option for item ${firstNumber + i}`}
                       >
                         <option value="">Ans</option>
-                        {options.map((_, j) => (
-                          <option key={j} value={key(j)}>
-                            {key(j)}
-                          </option>
-                        ))}
+                        {keys.map(
+                          (value, j) =>
+                            value && (
+                              <option key={j} value={value}>
+                                {value}
+                              </option>
+                            )
+                        )}
                       </AdminSelect>
                       {questions.length > 1 && (
                         <button
@@ -2228,22 +2359,29 @@ function AddQuestionControl({
   defaultType,
   lastQuestion,
   existingCount,
+  limit,
   onAdd,
 }: {
   module: MockModule;
   defaultType: MockQuestionType;
   lastQuestion?: QuestionDraft;
   existingCount: number;
+  /** Most question numbers this Listening part may hold. */
+  limit: number;
   onAdd: (type: MockQuestionType, count: number) => void;
 }) {
   const [type, setType] = useState<MockQuestionType>(
     lastQuestion?.type ?? defaultType
   );
-  const remaining = Math.max(0, 10 - existingCount);
+  const remaining = Math.max(0, limit - existingCount);
+  // A part usually has 10, so that is what the count starts at.
+  const usual = Math.min(remaining, Math.max(0, 10 - existingCount));
   const maxCount = Math.floor(
     remaining / Math.max(1, choiceSelectionCount(type))
   );
-  const [count, setCount] = useState(Math.max(1, maxCount));
+  const [count, setCount] = useState(
+    Math.max(1, Math.floor(usual / Math.max(1, choiceSelectionCount(type))))
+  );
   const allowedCount = Math.min(count, maxCount);
 
   if (module !== "listening") {
@@ -2281,7 +2419,7 @@ function AddQuestionControl({
               const nextType = event.target.value as MockQuestionType;
               const span = Math.max(1, choiceSelectionCount(nextType));
               setType(nextType);
-              setCount(Math.max(1, Math.floor(remaining / span)));
+              setCount(Math.max(1, Math.floor(usual / span)));
             }}
           >
             {LISTENING_QUESTION_TYPES.map(questionType => (
@@ -2621,6 +2759,17 @@ function validate(settings: Settings, sections: SectionDraft[]) {
   const needsAnswers = settings.isPublished;
   const missing = (message: string) =>
     `${message} Or switch Published off to save a draft.`;
+  if (settings.module === "listening") {
+    // Parts may be uneven (13 then 7), so the paper is checked as a whole.
+    const total = sections.reduce(
+      (sum, section) => sum + questionTotal(section.questions),
+      0
+    );
+    if (total > 40)
+      return "A Listening test cannot have more than 40 questions.";
+    if (settings.format === "full" && settings.isPublished && total < 40)
+      return missing(`A Listening test needs 40 questions; this has ${total}.`);
+  }
   let n = 0;
   for (const [sectionIndex, section] of sections.entries()) {
     // Part 2's questions take their cue card from the part's rich text.
@@ -2634,24 +2783,16 @@ function validate(settings: Settings, sections: SectionDraft[]) {
       return "Every section needs a title.";
     if (
       settings.module === "listening" &&
-      section.questions.reduce(
-        (total, question) =>
-          total + Math.max(1, choiceSelectionCount(question.type)),
-        0
-      ) > 10
+      questionTotal(section.questions) > SECTION_CAPACITY
     )
-      return `${section.title} cannot contain more than 10 questions.`;
+      return `${section.title} cannot contain more than ${SECTION_CAPACITY} questions.`;
     if (
       settings.module === "listening" &&
       settings.format === "full" &&
-      !(listeningDraft && !section.questions.length) &&
-      section.questions.reduce(
-        (total, question) =>
-          total + Math.max(1, choiceSelectionCount(question.type)),
-        0
-      ) < 10
+      !listeningDraft &&
+      !section.questions.length
     )
-      return `${section.title} needs 10 questions.`;
+      return `${section.title} needs its questions.`;
     if (
       settings.module === "speaking" &&
       settings.format === "full" &&
@@ -2694,6 +2835,20 @@ function validate(settings: Settings, sections: SectionDraft[]) {
         if (needsAnswers && q.answers.length !== selectionCount)
           return missing(
             `Choose ${selectionCount} correct ${selectionCount === 1 ? "option" : "options"} for question ${n}.`
+          );
+      }
+      if (
+        needsAnswers &&
+        hasOwnCodes(q.type) &&
+        q.options.some((option, i) => option !== optionLetter(i))
+      ) {
+        const list = q.options.map(splitCodedOption);
+        if (
+          list.some(row => !row.code || !row.name.trim()) ||
+          new Set(list.map(row => row.code)).size < list.length
+        )
+          return missing(
+            `Question ${n}'s list needs a different code and a name in every row.`
           );
       }
       if (
@@ -3483,7 +3638,7 @@ export default function AdminMockTestEditor() {
                   index: to,
                   label: `${sectionWord} ${to + 1}`,
                   blocker: moveBlocker(sections, move(to), {
-                    limit: sectionCapacity(module),
+                    limit: SECTION_CAPACITY,
                     needsAudio: module === "listening",
                   }),
                 },
@@ -4324,6 +4479,15 @@ export default function AdminMockTestEditor() {
                       total + Math.max(1, choiceSelectionCount(question.type)),
                     0
                   )}
+                  limit={
+                    settings.module === "listening"
+                      ? sectionLimit(
+                          "listening",
+                          sections.map(item => questionTotal(item.questions)),
+                          sIndex
+                        )
+                      : 0
+                  }
                   onAdd={(type, count) => {
                     const last =
                       section.questions[section.questions.length - 1];
