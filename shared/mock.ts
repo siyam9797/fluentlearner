@@ -629,25 +629,25 @@ export const PAPER_LAYOUT: Record<
 /**
  * Most questions one part or passage may hold. A Listening part is usually 10 and a Reading passage
  * 13 or 14, but older books vary more (13 in a part, 15 in a passage), so there is room to spare:
- * the paper's 40 in total is what holds.
+ * the paper's total is what holds.
  */
 export const SECTION_CAPACITY = 20;
+/** A paper is normally 40 questions, but some older books print 41 or 42. */
+export const MAX_PAPER_QUESTIONS = 45;
 
 /**
  * How many questions the part at `index` may hold, given how many each part has now:
- * its own capacity, and never more than the paper's 40 in total.
+ * its own capacity, and never more than the paper's maximum in total.
  */
-export function sectionLimit(
-  module: "listening" | "reading",
-  counts: number[],
-  index: number
-) {
-  const total = PAPER_LAYOUT[module].at(-1)!.to;
+export function sectionLimit(counts: number[], index: number) {
   const elsewhere = counts.reduce(
     (sum, count, at) => (at === index ? sum : sum + count),
     0
   );
-  return Math.max(0, Math.min(SECTION_CAPACITY, total - elsewhere));
+  return Math.max(
+    0,
+    Math.min(SECTION_CAPACITY, MAX_PAPER_QUESTIONS - elsewhere)
+  );
 }
 
 /** "(a) large house" → ["a large house", "large house"] — Cambridge keys bracket optional words. */
@@ -740,15 +740,18 @@ export function parseAnswerKey(text: string, module: "listening" | "reading") {
     sections = headed.filter(s => s.items.length);
     if (items.length) sections.unshift({ title: "Questions", items });
   } else {
-    sections = PAPER_LAYOUT[module]
+    // Questions 41 and up belong to the last part.
+    const parts = PAPER_LAYOUT[module].map((part, index, all) =>
+      index === all.length - 1 ? { ...part, to: MAX_PAPER_QUESTIONS } : part
+    );
+    sections = parts
       .map(part => ({
         title: part.title,
         items: items.filter(i => i.number >= part.from && i.number <= part.to),
       }))
       .filter(s => s.items.length);
     const outside = items.filter(
-      i =>
-        !PAPER_LAYOUT[module].some(p => i.number >= p.from && i.number <= p.to)
+      i => !parts.some(p => i.number >= p.from && i.number <= p.to)
     );
     if (outside.length)
       sections.push({ title: "Other questions", items: outside });

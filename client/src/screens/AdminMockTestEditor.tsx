@@ -50,6 +50,7 @@ import {
   MODULE_QUESTION_TYPES,
   PAPER_LAYOUT,
   SECTION_CAPACITY,
+  MAX_PAPER_QUESTIONS,
   sectionLimit,
   QUESTION_TYPE_LABELS,
   READING_TYPE_INSTRUCTIONS,
@@ -2833,10 +2834,12 @@ function validate(settings: Settings, sections: SectionDraft[]) {
       (sum, section) => sum + questionTotal(section.questions),
       0
     );
-    if (total > 40)
-      return "A Listening test cannot have more than 40 questions.";
+    if (total > MAX_PAPER_QUESTIONS)
+      return `A Listening test cannot have more than ${MAX_PAPER_QUESTIONS} questions.`;
     if (settings.format === "full" && settings.isPublished && total < 40)
-      return missing(`A Listening test needs 40 questions; this has ${total}.`);
+      return missing(
+        `A Listening test needs at least 40 questions; this has ${total}.`
+      );
   }
   let n = 0;
   for (const [sectionIndex, section] of sections.entries()) {
@@ -3390,7 +3393,6 @@ export default function AdminMockTestEditor() {
     const builderTypes: readonly MockQuestionType[] =
       BUILDER_QUESTION_TYPES[module];
     const maxQuestions = sectionLimit(
-      module,
       sections.map(item => questionTotal(item.questions)),
       sIndex
     );
@@ -4176,7 +4178,6 @@ export default function AdminMockTestEditor() {
                     canCreate={
                       questionTotal(section.questions) <
                       sectionLimit(
-                        "reading",
                         sections.map(item => questionTotal(item.questions)),
                         sIndex
                       )
@@ -4550,7 +4551,6 @@ export default function AdminMockTestEditor() {
                   limit={
                     settings.module === "listening"
                       ? sectionLimit(
-                          "listening",
                           sections.map(item => questionTotal(item.questions)),
                           sIndex
                         )

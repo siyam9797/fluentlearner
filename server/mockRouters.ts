@@ -180,7 +180,7 @@ export const mockTestsRouter = router({
             )
           );
           sections.forEach((section, index) => {
-            const limit = sectionLimit("listening", counts, index);
+            const limit = sectionLimit(counts, index);
             if (counts[index] > limit)
               ctx.addIssue({
                 code: "custom",
