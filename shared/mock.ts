@@ -366,6 +366,22 @@ export function answerLabel(
   return text && text !== value ? `${value}. ${text}` : value;
 }
 
+/**
+ * A choice question's picture ("Which picture shows…?") is kept at the end of its prompt as an
+ * <img> tag, which the media library already recognises as using the file.
+ */
+const PROMPT_PICTURE = /\n?<img src="([^"]*)">$/;
+
+export function splitPrompt(prompt: string) {
+  const match = PROMPT_PICTURE.exec(prompt);
+  return match
+    ? { text: prompt.slice(0, match.index), picture: match[1]! }
+    : { text: prompt, picture: "" };
+}
+
+export const joinPrompt = (text: string, picture: string) =>
+  picture ? `${text}\n<img src="${picture}">` : text;
+
 /** Lower-case, trim, collapse spaces and strip surrounding punctuation. */
 export function normalizeAnswer(value: string) {
   return value

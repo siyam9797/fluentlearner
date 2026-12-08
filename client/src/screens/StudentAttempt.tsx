@@ -62,6 +62,7 @@ import {
   optionKey,
   optionLetter,
   practiceTypeInfo,
+  splitPrompt,
 } from "@shared/mock";
 
 type View = RouterOutputs["student"]["attempt"];
@@ -2383,18 +2384,30 @@ function ExamRunner({ view }: { view: View }) {
               )}
               {/* A Writing task's text is in the section; its answer box has no number. */}
               {(q.type !== "writing" || !!q.prompt?.trim()) && (
-                <div className="flex items-start gap-3">
-                  <span
-                    className={cn(
-                      "flex h-8 min-w-8 flex-none items-center justify-center px-2 font-bold",
-                      CHOICE_SELECTION_COUNTS[q.type]
-                        ? "rounded-[2px] border-[1.5px] border-ink bg-white"
-                        : "rounded-[4px] bg-ink text-sm text-white"
-                    )}
-                  >
-                    {questionNumberLabel(q, numbers.get(q.id)!)}
-                  </span>
-                  <p className="whitespace-pre-line pt-1 text-lg">{q.prompt}</p>
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+                  {/* A picture sits beside the question, or under it on a narrow screen. */}
+                  <div className="flex items-start gap-3">
+                    <span
+                      className={cn(
+                        "flex h-8 min-w-8 flex-none items-center justify-center px-2 font-bold",
+                        CHOICE_SELECTION_COUNTS[q.type]
+                          ? "rounded-[2px] border-[1.5px] border-ink bg-white"
+                          : "rounded-[4px] bg-ink text-sm text-white"
+                      )}
+                    >
+                      {questionNumberLabel(q, numbers.get(q.id)!)}
+                    </span>
+                    <p className="whitespace-pre-line pt-1 text-lg">
+                      {splitPrompt(q.prompt).text}
+                    </p>
+                  </div>
+                  {splitPrompt(q.prompt).picture && (
+                    <img
+                      src={splitPrompt(q.prompt).picture}
+                      alt={`Pictures for question ${numbers.get(q.id)}`}
+                      className="max-h-[320px] max-w-full bg-white"
+                    />
+                  )}
                 </div>
               )}
               <div
@@ -2849,7 +2862,18 @@ function AttemptResult({ view }: { view: View }) {
                       </span>
                       <div className="min-w-0 flex-1">
                         {!(test.format === "answer_sheet" && objective) && (
-                          <p className="whitespace-pre-line">{q.prompt}</p>
+                          <>
+                            <p className="whitespace-pre-line">
+                              {splitPrompt(q.prompt).text}
+                            </p>
+                            {splitPrompt(q.prompt).picture && (
+                              <img
+                                src={splitPrompt(q.prompt).picture}
+                                alt="Pictures for this question"
+                                className="mt-2 max-h-[240px] max-w-full bg-white"
+                              />
+                            )}
+                          </>
                         )}
                         {objective && (
                           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">

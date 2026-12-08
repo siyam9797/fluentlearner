@@ -26,6 +26,7 @@ import {
   countWords,
   formatBand,
   optionLetter,
+  splitPrompt,
   overallFromCriteria,
 } from "@shared/mock";
 import AdminSelect from "@/components/AdminSelect";
@@ -250,7 +251,14 @@ function GradeAttempt({ attemptId }: { attemptId: number }) {
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="whitespace-pre-line text-gray-900">
-                          {q.prompt}
+                          {splitPrompt(q.prompt).text}
+                          {splitPrompt(q.prompt).picture && (
+                            <img
+                              src={splitPrompt(q.prompt).picture}
+                              alt="Pictures for this question"
+                              className="mt-2 block max-h-40 max-w-full"
+                            />
+                          )}
                         </p>
 
                         {q.type === "writing" && (

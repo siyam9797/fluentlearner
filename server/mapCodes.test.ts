@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { answerLabel, isAnswerCorrect, optionEntries } from "@shared/mock";
+import {
+  answerLabel,
+  isAnswerCorrect,
+  joinPrompt,
+  optionEntries,
+  splitPrompt,
+} from "@shared/mock";
 
 describe("map labelling with its own codes", () => {
   const list = [
@@ -24,5 +30,20 @@ describe("map labelling with its own codes", () => {
       "B",
     ]);
     expect(answerLabel("map_labeling", ["A", "B"], "B")).toBe("B");
+  });
+});
+
+describe("a choice question's picture", () => {
+  it("is stored with the prompt and read back", () => {
+    const prompt = joinPrompt("What does it look like?", "/uploads/a.png");
+    expect(splitPrompt(prompt)).toEqual({
+      text: "What does it look like?",
+      picture: "/uploads/a.png",
+    });
+    // The server trims prompts, which removes the line break before a lone picture.
+    expect(splitPrompt(joinPrompt("", "/uploads/a.png").trim()).picture).toBe(
+      "/uploads/a.png"
+    );
+    expect(splitPrompt("No picture").picture).toBe("");
   });
 });

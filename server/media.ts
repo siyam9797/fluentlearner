@@ -164,21 +164,28 @@ async function usedMediaUrls() {
     db.select({ audioUrl: mockQuestions.audioUrl }).from(mockQuestions),
   ]);
   rows.flat().forEach(row => Object.values(row).forEach(add));
-  // Pictures placed inside passages, tasks and question layouts count as in use too.
+  // Pictures placed inside passages, tasks and questions count as in use too.
   const richText = await db
     .select({
       content: mockSections.content,
       questionLayout: mockSections.questionLayout,
     })
     .from(mockSections);
+  const questionText = await db
+    .select({
+      instruction: mockQuestions.instruction,
+      prompt: mockQuestions.prompt,
+    })
+    .from(mockQuestions);
   const prefix = ENV.publicUploadUrl.replace(/\/$/, "");
-  richText
-    .flatMap(row => [row.content, row.questionLayout])
-    .forEach(text => {
-      // The quote is escaped (\") inside a question layout's JSON.
-      for (const [, src] of (text ?? "").matchAll(/src=\\?"([^"\\]+)/g))
-        if (src?.startsWith(`${prefix}/`)) add(src);
-    });
+  [
+    ...richText.flatMap(row => [row.content, row.questionLayout]),
+    ...questionText.flatMap(row => [row.instruction, row.prompt]),
+  ].forEach(text => {
+    // The quote is escaped (\") inside a question layout's JSON.
+    for (const [, src] of (text ?? "").matchAll(/src=\\?"([^"\\]+)/g))
+      if (src?.startsWith(`${prefix}/`)) add(src);
+  });
   // The default branding files back the site's logos and favicon; keep them from being deleted.
   BRANDING_FILES.forEach(name =>
     used.add(publicUrl(path.join("branding", name)))
@@ -234,8 +241,13 @@ const URL_COLUMNS = [
   mockQuestions.audioUrl,
 ];
 
-/** Rich text that holds pictures: passages, tasks and question layouts. */
-const RICH_TEXT_COLUMNS = [mockSections.content, mockSections.questionLayout];
+/** Rich text that holds pictures: passages, tasks, question layouts, instructions and prompts. */
+const RICH_TEXT_COLUMNS = [
+  mockSections.content,
+  mockSections.questionLayout,
+  mockQuestions.instruction,
+  mockQuestions.prompt,
+];
 
 /**
  * Renames a file in its own folder and points everything that used it at the new name.

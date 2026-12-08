@@ -65,6 +65,8 @@ import {
   optionLetter,
   hasOwnCodes,
   splitCodedOption,
+  splitPrompt,
+  joinPrompt,
   parseAnswerKey,
   type MockFormat,
   type MockModule,
@@ -1709,6 +1711,10 @@ function retypeQuestions(
   return questions.map((question, index) => ({
     ...question,
     type,
+    // Only choice questions show a picture.
+    prompt: choiceSelectionCount(type)
+      ? question.prompt
+      : splitPrompt(question.prompt).text,
     options: [...options],
     answers: [],
     points: Math.max(1, choiceSelectionCount(type)),
@@ -1888,6 +1894,42 @@ function StatementGroupEditor({
 }
 
 /** One card for a run of multiple choice questions: the instructions once, then each question. */
+/** The optional picture of a choice question, folded away until wanted. */
+function PromptPicture({
+  number,
+  value,
+  onChange,
+}: {
+  number: string;
+  value: string;
+  onChange: (url: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  if (!value && !open)
+    return (
+      <button
+        type="button"
+        className="text-xs font-medium text-red-600 hover:underline"
+        onClick={() => setOpen(true)}
+      >
+        + Add picture
+      </button>
+    );
+  return (
+    <div className="max-w-md pb-2">
+      <MediaInput
+        label={`Picture for question ${number}`}
+        accept="image"
+        value={value}
+        onChange={url => {
+          if (!url) setOpen(false);
+          onChange(url);
+        }}
+      />
+    </div>
+  );
+}
+
 function ChoiceGroupEditor({
   firstNumber,
   questions,
@@ -1969,10 +2011,17 @@ function ChoiceGroupEditor({
                     "field-sizing-content min-h-11 min-w-0 flex-1 resize-none font-medium"
                   )}
                   rows={1}
-                  value={question.prompt}
+                  value={splitPrompt(question.prompt).text}
                   placeholder="Question"
                   aria-label={`Question ${label(i)}`}
-                  onChange={e => setItem(i, { prompt: e.target.value })}
+                  onChange={e =>
+                    setItem(i, {
+                      prompt: joinPrompt(
+                        e.target.value,
+                        splitPrompt(question.prompt).picture
+                      ),
+                    })
+                  }
                 />
                 <button
                   type="button"
@@ -1992,6 +2041,25 @@ function ChoiceGroupEditor({
 
               {/* Options: tick the correct one(s) beside each. */}
               <div className="space-y-1.5 pl-9">
+                <PromptPicture
+                  number={label(i)}
+                  value={splitPrompt(question.prompt).picture}
+                  onChange={picture =>
+                    setItem(i, {
+                      prompt: joinPrompt(
+                        splitPrompt(question.prompt).text,
+                        picture
+                      ),
+                      // With the choices drawn in the picture, the options just name them.
+                      ...(picture &&
+                        question.options.every(option => !option.trim()) && {
+                          options: question.options.map(
+                            (_, j) => `Picture ${optionLetter(j)}`
+                          ),
+                        }),
+                    })
+                  }
+                />
                 {question.options.map((option, j) => {
                   const letter = optionLetter(j);
                   return (
