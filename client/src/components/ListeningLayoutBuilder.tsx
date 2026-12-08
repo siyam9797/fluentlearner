@@ -276,7 +276,7 @@ export default function ListeningLayoutBuilder({
               <div className="space-y-2">
                 <p className="text-sm font-medium text-gray-700">Answers</p>
                 <p className="text-xs text-[#747d87]">
-                  Separate alternative answers with “/”. Matching ignores
+                  Separate alternative answers with “|”. Matching ignores
                   capitals and surrounding punctuation.
                 </p>
                 {group.members.map(member => (

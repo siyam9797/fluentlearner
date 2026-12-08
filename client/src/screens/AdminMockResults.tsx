@@ -333,7 +333,7 @@ function GradeAttempt({ attemptId }: { attemptId: number }) {
                                         `${l}. ${q.options![l.charCodeAt(0) - 65] ?? ""}`
                                     )
                                     .join(", ")
-                                : (q.answers ?? []).join(" / ")}
+                                : (q.answers ?? []).join(" | ")}
                             </span>
                           </div>
                         )}

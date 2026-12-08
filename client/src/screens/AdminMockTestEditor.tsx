@@ -1273,7 +1273,7 @@ function MatchingGroupEditor({
             </span>
             <span className="block text-xs text-[#747d87]">
               Students type the word or words. Separate alternative answers with
-              “/”, e.g. cover / lid.{" "}
+              “|”, e.g. cover | lid.{" "}
               <button
                 type="button"
                 className="font-medium text-red-600 hover:underline"
@@ -1299,16 +1299,12 @@ function MatchingGroupEditor({
                       <span className="w-10 shrink-0 text-sm font-bold text-gray-500">
                         Q{firstNumber + i}
                       </span>
-                      <input
+                      <AnswerInput
                         className={inputClass}
-                        value={question.answers.join("/")}
+                        answers={question.answers}
                         placeholder="Accepted answer"
                         aria-label={`Accepted answers for question ${firstNumber + i}`}
-                        onChange={e =>
-                          setItem(i, {
-                            answers: e.target.value.split("/"),
-                          })
-                        }
+                        onChange={answers => setItem(i, { answers })}
                       />
                       {questions.length > 1 && (
                         <button
@@ -2203,23 +2199,35 @@ function ExplanationInput({
   );
 }
 
-/** Accepted answers for a written completion box, separated by “/”. */
-function CompletionAnswerInput({
-  number,
+/** Accepted answers of a written question in one field, shown as "cover | lid". */
+function AnswerInput({
   answers,
   onChange,
+  ...props
 }: {
-  number: number;
   answers: string[];
   onChange: (answers: string[]) => void;
+  className: string;
+  placeholder: string;
+  "aria-label": string;
 }) {
+  const split = (value: string) => value.split("|").map(item => item.trim());
+  // What was typed is kept, so the spaces around "|" don't vanish while typing.
+  const [typed, setTyped] = useState("");
+  const shown =
+    split(typed).join("|") === answers.join("|") ? typed : answers.join(" | ");
   return (
     <input
-      className={cn(inputClass, "min-w-0 flex-1")}
-      value={answers.join("/")}
-      placeholder="Accepted answers, e.g. library / the library"
-      aria-label={`Accepted answers for question ${number}`}
-      onChange={e => onChange(e.target.value.split("/"))}
+      {...props}
+      value={shown}
+      onChange={event => {
+        let { value } = event.target;
+        // A "|" typed at the end gets its spaces; deleting is left alone.
+        if (value.length > shown.length)
+          value = value.replace(/\s*\|\s*$/, " | ");
+        setTyped(value);
+        onChange(split(value));
+      }}
     />
   );
 }
@@ -2584,17 +2592,12 @@ function AnswerKeyRow({
           ))}
         </AdminSelect>
       ) : (
-        <input
+        <AnswerInput
           className="h-9 rounded-[var(--radius-control)] border border-[var(--admin-border)] bg-transparent px-3 text-sm outline-none transition-colors hover:border-[var(--admin-body)] focus:border-[var(--admin-primary)]"
-          value={question.answers.join("/")}
-          placeholder="e.g. library / the library"
+          answers={question.answers}
+          placeholder="e.g. library | the library"
           aria-label={`Accepted answers for question ${number}`}
-          onChange={e =>
-            onChange({
-              ...question,
-              answers: e.target.value.split("/"),
-            })
-          }
+          onChange={answers => onChange({ ...question, answers })}
         />
       )}
       <button
@@ -2759,7 +2762,7 @@ export function ImportPanel({
       </div>
       <p className="text-sm text-gray-600">
         {kind === "key"
-          ? "One answer per line, as printed in the book's key. Use “/” for alternatives and brackets for optional words — “(the) museum” accepts both. TRUE/FALSE/NOT GIVEN and YES/NO/NOT GIVEN are detected automatically. Add lines like “Part 2” to set sections yourself."
+          ? "One answer per line, as printed in the book's key. Use “|” for alternatives and brackets for optional words — “(the) museum” accepts both. TRUE/FALSE/NOT GIVEN and YES/NO/NOT GIVEN are detected automatically. Add lines like “Part 2” to set sections yourself."
           : "Paste a test you have the rights to use. This replaces all sections and questions below; nothing is saved until you press Save test."}
       </p>
       <textarea
@@ -2769,7 +2772,7 @@ export function ImportPanel({
         onChange={e => setText(e.target.value)}
         placeholder={
           kind === "key"
-            ? "1 library\n2 22 / twenty-two\n3 B\n4 (the) museum\n…"
+            ? "1 library\n2 22 | twenty-two\n3 B\n4 (the) museum\n…"
             : JSON_EXAMPLE
         }
         spellCheck={false}
@@ -3616,8 +3619,10 @@ export default function AdminMockTestEditor() {
         </div>
       );
       const written = (
-        <CompletionAnswerInput
-          number={number}
+        <AnswerInput
+          className={cn(inputClass, "min-w-0 flex-1")}
+          placeholder="Accepted answers, e.g. library | the library"
+          aria-label={`Accepted answers for question ${number}`}
           answers={question.answers}
           onChange={answers =>
             updateSection(section.key, {

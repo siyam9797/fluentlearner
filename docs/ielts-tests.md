@@ -44,7 +44,7 @@ Test settings:
   - **Listening layout builder** (`ListeningLayoutBuilder`): write the part's form, notes or table as rich text, with `[[n]]` placeholders where answer boxes go. This is stored in `mock_sections.questionLayout`.
   - Matching and labeling questions are edited as **groups** that share one option list. Labeling groups take a map, plan or diagram image.
   - Accepted answers for completion boxes are separated by `/`.
-  - **Answer-key import** (`parseAnswerKey`): paste a key, one answer per line (`11 library`, `12 22 / twenty-two`, `13 TRUE`). Optional `Part 2` / `Passage 3` headings start sections, and the standard part ranges are used otherwise. True/False/Not Given and Yes/No/Not Given answers are detected. Bracketed optional words expand, so `(a) large house` accepts both "a large house" and "large house".
+  - **Answer-key import** (`parseAnswerKey`): paste a key, one answer per line (`11 library`, `12 22 | twenty-two`, `13 TRUE`). Optional `Part 2` / `Passage 3` headings start sections, and the standard part ranges are used otherwise. True/False/Not Given and Yes/No/Not Given answers are detected. Bracketed optional words expand, so `(a) large house` accepts both "a large house" and "large house".
 - **Cambridge library** (`/admin/ielts/cambridge`): a grid of books 1–21 × tests 1–4 × modules. Each cell opens the existing test or starts a pre-filled answer sheet. `npm run seed:cambridge` creates unpublished templates for every cell.
 - **Preview** (`/admin/ielts/preview/:id`): the exact student exam screen, full-screen. Nothing is saved, and audio can be replayed.
 

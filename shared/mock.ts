@@ -689,7 +689,7 @@ function detectType(answers: string[]): MockQuestionType {
  * Parse an answer key typed or pasted from a book, one answer per line:
  *   Part 2            ← optional heading starts a new section
  *   11 library        ← number, then the answer
- *   12 22 / twenty-two   ← alternatives separated by "/" or " OR "
+ *   12 22 | twenty-two   ← alternatives separated by "|", " OR " or "/" (as books print)
  *   13 TRUE           ← True/False/Not Given and Yes/No/Not Given are detected
  * Without headings, numbers are split into the standard parts/passages for the module.
  */
@@ -720,7 +720,7 @@ export function parseAnswerKey(text: string, module: "listening" | "reading") {
       errors.push(`Question ${number} appears more than once`);
     seen.add(number);
     const answers = m[2]
-      .split(/\s*\/\s*|\s+OR\s+/i)
+      .split(/\s*[|/]\s*|\s+OR\s+/i)
       .flatMap(expandOptionalWords)
       .map(a => a.trim())
       .filter(Boolean);

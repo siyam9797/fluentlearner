@@ -62,7 +62,7 @@ describe("answer key import", () => {
   it("parses a listening key into the four parts", () => {
     const key = [
       "1 library",
-      "2 22 / twenty-two",
+      "2 22 | twenty-two",
       "3. B",
       "11 (the) museum",
       "21 FALSE",

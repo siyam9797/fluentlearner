@@ -2912,7 +2912,7 @@ function AttemptResult({ view }: { view: View }) {
                                           `${l}. ${q.options?.[optionIndex(q.type, l)] ?? ""}`
                                       )
                                       .join(", ")
-                                  : q.answers.join(" / ")}
+                                  : q.answers.join(" | ")}
                               </span>
                             )}
                           </div>
