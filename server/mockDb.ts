@@ -1043,27 +1043,47 @@ export async function listStudentTests(userId: number) {
     .from(mockAttempts)
     .where(eq(mockAttempts.userId, userId))
     .orderBy(desc(mockAttempts.startedAt));
-  const sections = await database
-    .select({ id: mockSections.id, testId: mockSections.testId })
-    .from(mockSections)
-    .orderBy(asc(mockSections.sortOrder), asc(mockSections.id));
-  const questions = await database
-    .select({
-      id: mockQuestions.id,
-      sectionId: mockQuestions.sectionId,
-      type: mockQuestions.type,
-    })
-    .from(mockQuestions);
+  // Only the published tests' structure is needed (not every draft in the database), and it is
+  // grouped once so each test doesn't rescan every section and question.
+  const testIds = tests.map(test => test.id);
+  const sections = testIds.length
+    ? await database
+        .select({ id: mockSections.id, testId: mockSections.testId })
+        .from(mockSections)
+        .where(inArray(mockSections.testId, testIds))
+        .orderBy(asc(mockSections.sortOrder), asc(mockSections.id))
+    : [];
+  const questions = testIds.length
+    ? await database
+        .select({
+          id: mockQuestions.id,
+          sectionId: mockQuestions.sectionId,
+          type: mockQuestions.type,
+        })
+        .from(mockQuestions)
+        .where(inArray(mockQuestions.testId, testIds))
+    : [];
+  const questionsBySection = new Map<number, typeof questions>();
+  for (const q of questions) {
+    const list = questionsBySection.get(q.sectionId);
+    if (list) list.push(q);
+    else questionsBySection.set(q.sectionId, [q]);
+  }
+  const sectionsByTest = new Map<number, typeof sections>();
+  for (const section of sections) {
+    const list = sectionsByTest.get(section.testId);
+    if (list) list.push(section);
+    else sectionsByTest.set(section.testId, [section]);
+  }
 
   return tests.map(test => {
     const tree = {
       module: test.module,
-      sections: sections
-        .filter(section => section.testId === test.id)
-        .map(section => ({
-          questions: questions.filter(q => q.sectionId === section.id),
-        })),
+      sections: (sectionsByTest.get(test.id) ?? []).map(section => ({
+        questions: questionsBySection.get(section.id) ?? [],
+      })),
     };
+    const testQuestions = tree.sections.flatMap(section => section.questions);
     const mine = attempts.filter(a => a.testId === test.id && !a.practiceType);
     const bands = mine.map(a => Number(a.band)).filter(Number.isFinite);
     // Students take any test as an exam or as practice; each mode keeps its own progress.
@@ -1092,7 +1112,7 @@ export async function listStudentTests(userId: number) {
           key,
           {
             questionCount: questionNumberCount(
-              questions.filter(q => practiceQuestionIds(tree, key).has(q.id))
+              testQuestions.filter(q => practiceQuestionIds(tree, key).has(q.id))
             ),
             attemptsUsed: tries.length,
             inProgressAttemptId:

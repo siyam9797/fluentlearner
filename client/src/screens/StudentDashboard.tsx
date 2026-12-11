@@ -120,8 +120,13 @@ function inMode(test: ServerStudentTest, mode: TestMode): StudentTest {
 /** Start, resume or review a test — shared by the module cards and the Cambridge grid. */
 function useTestActions() {
   const [, navigate] = useLocation();
+  const utils = trpc.useUtils();
   const start = trpc.student.start.useMutation({
-    onSuccess: ({ attemptId }) => navigate(`/student/attempts/${attemptId}`),
+    onSuccess: ({ attemptId }) => {
+      utils.student.tests.invalidate();
+      utils.student.attempts.invalidate();
+      navigate(`/student/attempts/${attemptId}`);
+    },
     onError: err => toast.error(err.message),
   });
   const actionFor = (test: StudentTest) => {
@@ -284,8 +289,13 @@ function QuestionTypePractice({
   hideTitle?: boolean;
 }) {
   const [, navigate] = useLocation();
+  const utils = trpc.useUtils();
   const start = trpc.student.start.useMutation({
-    onSuccess: ({ attemptId }) => navigate(`/student/attempts/${attemptId}`),
+    onSuccess: ({ attemptId }) => {
+      utils.student.tests.invalidate();
+      utils.student.attempts.invalidate();
+      navigate(`/student/attempts/${attemptId}`);
+    },
     onError: err => toast.error(err.message),
   });
   const starting = start.isPending;

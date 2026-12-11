@@ -18,7 +18,12 @@ function makeQueryClient() {
   const client = new QueryClient({
     defaultOptions: {
       // Coming back to the tab must not reload data under a form: that threw away unsaved typing.
-      queries: { refetchOnWindowFocus: false, refetchOnReconnect: false },
+      queries: {
+        refetchOnWindowFocus: false,
+        refetchOnReconnect: false,
+        // Moving between pages shows what was just loaded instead of waiting on the server again.
+        staleTime: 30_000,
+      },
     },
   });
   const redirect = (error: unknown) => {
