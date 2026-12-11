@@ -1546,7 +1546,7 @@ function MatchingGroupEditor({
                     )}
                   </div>
                 ))}
-                {options.length < 10 && (
+                {options.length < 20 && (
                   <button
                     type="button"
                     className="text-sm font-medium text-red-600 hover:underline"
@@ -2936,7 +2936,13 @@ function validate(settings: Settings, sections: SectionDraft[]) {
           return isGroupedType(q.type)
             ? missing(`Question ${n} needs its list of options.`)
             : `Question ${n} needs at least two options.`;
-        if (needsAnswers && q.answers.length !== selectionCount)
+        // Written answers list alternatives ("frame | lifting frame"), so any number is fine.
+        if (
+          needsAnswers &&
+          (written
+            ? !q.answers.some(a => a.trim())
+            : q.answers.length !== selectionCount)
+        )
           return missing(
             `Choose ${selectionCount} correct ${selectionCount === 1 ? "option" : "options"} for question ${n}.`
           );

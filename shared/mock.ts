@@ -310,6 +310,14 @@ const ROMAN = [
   "x",
   "xi",
   "xii",
+  "xiii",
+  "xiv",
+  "xv",
+  "xvi",
+  "xvii",
+  "xviii",
+  "xix",
+  "xx",
 ];
 
 /** Matching Headings lists its headings as i, ii, iii… as in the paper; every other list uses A, B, C… */
