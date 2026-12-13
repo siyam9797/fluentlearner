@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { ENV } from "@server/_core/env";
+import { fileResponse } from "@server/fileResponse";
 import { sessionService } from "@server/_core/session";
 import { canAccessAdminDashboard } from "@shared/roles";
 
@@ -63,16 +64,12 @@ export async function GET(
     if (!stat.isFile()) return new Response("Not found", { status: 404 });
     const extension = path.extname(realFile).slice(1).toLowerCase();
     const contentType = contentTypes[extension] ?? "application/octet-stream";
-    const headers = new Headers({
-      "Content-Type": contentType,
-      "Content-Length": String(stat.size),
-      "X-Content-Type-Options": "nosniff",
-      "Cache-Control": "public, max-age=3600",
+    return fileResponse(request, realFile, stat, {
+      contentType,
+      download: contentType === "application/octet-stream" || extension === "csv" || extension === "txt",
+      // Payment screenshots are for signed-in staff only, so nothing may keep a copy.
+      cacheControl: segments[0] === "payment-screenshots" ? "private, no-store" : "public, max-age=3600",
     });
-    if (contentType === "application/octet-stream" || extension === "csv" || extension === "txt") {
-      headers.set("Content-Disposition", "attachment");
-    }
-    return new Response(await fs.readFile(realFile), { headers });
   } catch (error) {
     if (["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException).code ?? "")) {
       return new Response("Not found", { status: 404 });

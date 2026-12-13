@@ -150,14 +150,14 @@ export default function HvFooter() {
         <div className="flex flex-col gap-3 border-t border-white/10 pt-8 text-sm text-ash sm:flex-row sm:items-center sm:justify-between">
           <p>{ss.t("v2_footer_text")}</p>
           <p>
-            Developed by{" "}
+            Built by{" "}
             <a
-              href="https://siyam.me"
+              href="https://sanlabs.dev"
               target="_blank"
               rel="noopener"
               className="font-medium text-cream underline decoration-brand-red decoration-2 underline-offset-4 transition-colors hover:text-brand-red-light"
             >
-              Siyam
+              SAN Labs
             </a>
           </p>
         </div>

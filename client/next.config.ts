@@ -13,6 +13,8 @@ const nextConfig: NextConfig = {
   // Don't advertise the framework in every response.
   poweredByHeader: false,
   images: {
+    // Keep resized copies for a week (the default is 4 hours) instead of re-encoding them.
+    minimumCacheTTL: 60 * 60 * 24 * 7,
     // The optimizer caches results without checking who asked, so only public
     // images may go through it (never payment screenshots or student uploads).
     // Keep in sync with OPTIMIZABLE in src/lib/image.ts.

@@ -9,7 +9,25 @@ const imageFormats: Record<string, string> = {
   gif: "gif",
 };
 
-/** Keep the original format and animation; never store a larger result. */
+/** The longest side a stored picture keeps; enough for full-screen retina display. */
+const MAX_LONG_SIDE = 2400;
+/** Tall screenshots and wide maps keep at least this on their short side, so text stays readable. */
+const MIN_SHORT_SIDE = 1200;
+
+/** The smaller size to store a picture at, or null when it is small enough already. */
+function targetSize(width = 0, height = 0) {
+  const long = Math.max(width, height);
+  const short = Math.min(width, height);
+  if (!short) return null;
+  const scale = Math.max(MAX_LONG_SIDE / long, MIN_SHORT_SIDE / short);
+  if (scale >= 1) return null;
+  return { width: Math.round(width * scale), height: Math.round(height * scale) };
+}
+
+/**
+ * Shrinks oversized pictures and compresses them. Keeps the format (so file
+ * names and links stay valid) and any animation; never stores a larger result.
+ */
 export async function optimizeUploadedImage(
   data: Buffer | Uint8Array | string,
   extension: string
@@ -40,11 +58,20 @@ export async function optimizeUploadedImage(
       return data;
 
     image.keepIccProfile();
+    // Animations keep their size. Orientations 5–8 are stored sideways.
+    if ((metadata.pages ?? 1) === 1) {
+      const turned = (metadata.orientation ?? 1) >= 5;
+      const size = targetSize(
+        turned ? metadata.height : metadata.width,
+        turned ? metadata.width : metadata.height
+      );
+      if (size) image.resize(size);
+    }
     let optimized: Buffer;
     switch (format) {
       case "jpeg":
         optimized = await image
-          .jpeg({ quality: 95, mozjpeg: true, progressive: true })
+          .jpeg({ quality: 82, mozjpeg: true, progressive: true })
           .toBuffer();
         break;
       case "png":
@@ -53,10 +80,10 @@ export async function optimizeUploadedImage(
           .toBuffer();
         break;
       case "webp":
-        optimized = await image.webp({ lossless: true, effort: 6 }).toBuffer();
+        optimized = await image.webp({ quality: 85, effort: 5 }).toBuffer();
         break;
       case "heif":
-        optimized = await image.avif({ lossless: true, effort: 4 }).toBuffer();
+        optimized = await image.avif({ quality: 65, effort: 4 }).toBuffer();
         break;
       case "gif":
         optimized = await image

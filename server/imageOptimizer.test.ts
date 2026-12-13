@@ -84,6 +84,23 @@ describe("image uploads", () => {
     }
   });
 
+  it.each([
+    ["a large photo", 4000, 4000, 2400, 2400],
+    ["a wide banner", 6000, 3000, 2400, 1200],
+    ["a tall screenshot", 1500, 6000, 1200, 4800],
+  ])("shrinks %s", async (_, width, height, storedWidth, storedHeight) => {
+    const original = await sharp({
+      create: { width, height, channels: 3, background: "#3467ab" },
+    })
+      .jpeg({ quality: 100 })
+      .toBuffer();
+    const result = await optimizeUploadedImage(original, "jpg");
+    expect(await sharp(result).metadata()).toMatchObject({
+      width: storedWidth,
+      height: storedHeight,
+    });
+  });
+
   it("leaves non-image uploads unchanged", async () => {
     const original = Buffer.from("Course notes in a PDF-like file");
     const uploadDir = await fs.mkdtemp(path.join(os.tmpdir(), "fluent-files-"));
