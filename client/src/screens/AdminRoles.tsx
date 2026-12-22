@@ -6,6 +6,7 @@ import {
   GraduationCap,
   Megaphone,
   Plus,
+  PhoneCall,
   ShieldCheck,
   UserCog,
   UsersRound,
@@ -36,6 +37,11 @@ const roleDetails = {
     icon: Megaphone,
     eyebrow: "Ad tracking",
     color: "var(--admin-warning)",
+  },
+  sales: {
+    icon: PhoneCall,
+    eyebrow: "Admissions",
+    color: "var(--admin-success)",
   },
   staff: {
     icon: UserCog,
@@ -257,7 +263,7 @@ export default function AdminRoles() {
           </p>
         </div>
         <div className="grid gap-5 md:grid-cols-2">
-          {(["marketing", "staff", "mentor", "student"] as const).map(role => (
+          {(["marketing", "sales", "staff", "mentor", "student"] as const).map(role => (
             <RoleCard
               key={role}
               role={role}

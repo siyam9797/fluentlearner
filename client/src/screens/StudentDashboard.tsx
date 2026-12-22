@@ -1343,11 +1343,78 @@ function BatchPage() {
   );
 }
 
+/**
+ * Listening practice from BBC. Every card opens BBC's own site or player in a
+ * new tab: we do not restream or host BBC audio.
+ */
+const LISTENING_LINKS = [
+  {
+    title: "6 Minute English",
+    note: "Short discussions with a transcript and vocabulary. Good for IELTS Listening Sections 3 and 4.",
+    href: "https://www.bbc.co.uk/learningenglish/english/features/6-minute-english",
+    tag: "Lesson",
+  },
+  {
+    title: "The English We Speak",
+    note: "Three-minute episodes on everyday phrases and natural speech.",
+    href: "https://www.bbc.co.uk/learningenglish/english/features/the-english-we-speak",
+    tag: "Lesson",
+  },
+  {
+    title: "BBC Learning English",
+    note: "All courses, podcasts and videos for learners.",
+    href: "https://www.bbc.co.uk/learningenglish",
+    tag: "Library",
+  },
+  {
+    title: "BBC World Service live",
+    note: "Live news and talk radio in British English. Opens in BBC Sounds.",
+    href: "https://www.bbc.co.uk/sounds/play/live:bbc_world_service",
+    tag: "Live radio",
+  },
+];
+
+function ListeningLibrary() {
+  return (
+    <section className="mt-8">
+      <div className="grid gap-4 sm:grid-cols-2">
+        {LISTENING_LINKS.map(item => (
+          <a
+            key={item.href}
+            href={item.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group flex flex-col rounded-[var(--radius-card)] bg-[var(--student-card)] p-6 ring-1 ring-ink/8 transition-shadow hover:shadow-md"
+          >
+            <span className="flex items-center justify-between text-xs font-medium uppercase tracking-wide text-ink/45">
+              <span className="inline-flex items-center gap-2">
+                <Headphones className="h-4 w-4" aria-hidden="true" />
+                {item.tag}
+              </span>
+              <ExternalLink className="h-4 w-4 text-ink/30 group-hover:text-ink/60" />
+            </span>
+            <h3 className="mt-4 text-xl font-medium">{item.title}</h3>
+            <p className="mt-2 text-sm leading-relaxed text-ink/60">
+              {item.note}
+            </p>
+          </a>
+        ))}
+      </div>
+      <p className="mt-6 text-xs text-ink/45">
+        Audio plays on BBC&apos;s own pages. Some BBC radio is not available
+        outside the UK; BBC World Service and Learning English are.
+      </p>
+    </section>
+  );
+}
+
 function ResourcesPage() {
   const { data: rows = [], isLoading } = trpc.student.resources.useQuery();
   const { data: vocabularyRows = [], isLoading: vocabularyLoading } =
     trpc.student.vocabulary.useQuery();
-  const [view, setView] = useState<"files" | "vocabulary">("files");
+  const [view, setView] = useState<"files" | "vocabulary" | "listening">(
+    "files"
+  );
   const [wordSearch, setWordSearch] = useState("");
   const [topic, setTopic] = useState("All");
   const [learned, setLearned] = useState<Set<string>>(new Set());
@@ -1457,9 +1524,21 @@ function ResourcesPage() {
         >
           Vocabulary collection
         </button>
+        <button
+          type="button"
+          onClick={() => setView("listening")}
+          className={cn(
+            "rounded-[7px] px-5 py-2.5 text-sm font-medium",
+            view === "listening" ? "bg-ink text-white" : "text-ink/60"
+          )}
+        >
+          Listening
+        </button>
       </div>
 
-      {view === "vocabulary" ? (
+      {view === "listening" ? (
+        <ListeningLibrary />
+      ) : view === "vocabulary" ? (
         <section className="mt-8">
           <div className="rounded-[var(--radius-card)] bg-ink p-6 text-white sm:p-8">
             <div className="flex flex-wrap items-end justify-between gap-5">

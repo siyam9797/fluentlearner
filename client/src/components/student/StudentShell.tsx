@@ -22,7 +22,9 @@ import {
   Keyboard,
   LayoutDashboard,
   LogOut,
+  Menu,
   Settings,
+  X,
   UserRound,
   ShieldCheck,
 } from "lucide-react";
@@ -131,6 +133,7 @@ export default function StudentShell({
   const { user, loading, logout } = useAuth();
   const [pathname, navigate] = useLocation();
   const [accountOpen, setAccountOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const accountRef = useRef<HTMLDivElement>(null);
   const isStudent = canAccessStudentDashboard(user?.role);
   const { data: studentProfile } = trpc.student.profile.useQuery(undefined, {
@@ -169,8 +172,23 @@ export default function StudentShell({
       : []),
   ];
 
+  const mobilePrimary = [
+    "/student",
+    "/student/practice",
+    "/student/mocks",
+    "/student/results",
+  ];
+  const isActive = (href: string) =>
+    href === "/student"
+      ? pathname === href
+      : pathname === href || pathname.startsWith(`${href}/`);
+  const moreActive =
+    nav.some(i => !mobilePrimary.includes(i.href) && isActive(i.href)) ||
+    isActive("/student/settings");
+
   const signOut = async () => {
     setAccountOpen(false);
+    setMoreOpen(false);
     await logout();
     navigate("/student");
   };
@@ -179,6 +197,10 @@ export default function StudentShell({
     setAccountOpen(false);
     navigate(href);
   };
+
+  useEffect(() => {
+    setMoreOpen(false);
+  }, [pathname]);
 
   useEffect(() => {
     const close = (event: MouseEvent) => {
@@ -456,27 +478,6 @@ export default function StudentShell({
               )}
             </Link>
           </div>
-          <nav
-            className="scrollbar-hide flex gap-2 overflow-x-auto px-4 pb-3"
-            aria-label="Student"
-          >
-            {nav.map(item => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={cn(
-                  "inline-flex flex-none items-center gap-2 rounded-full px-4 py-2 text-xs font-medium",
-                  pathname === item.href ||
-                    item.children?.some(child => child.href === pathname)
-                    ? "bg-ink text-white"
-                    : "bg-sand text-ink/70"
-                )}
-              >
-                <item.icon className="h-4 w-4" />
-                {item.label}
-              </Link>
-            ))}
-          </nav>
           {nav.map(
             item =>
               item.children?.some(child => child.href === pathname) && (
@@ -503,8 +504,120 @@ export default function StudentShell({
               )
           )}
         </header>
-        <main>{children}</main>
+        <main className="pb-[calc(84px+env(safe-area-inset-bottom))] lg:pb-0">
+          {children}
+        </main>
       </div>
+
+      {/* Mobile: bottom tab bar with the four main areas and a "More" sheet. */}
+      {moreOpen && (
+        <div
+          className="fixed inset-0 z-50 lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="More"
+        >
+          <button
+            type="button"
+            aria-label="Close menu"
+            className="absolute inset-0 bg-ink/50"
+            onClick={() => setMoreOpen(false)}
+          />
+          <div className="absolute inset-x-0 bottom-0 max-h-[80vh] overflow-y-auto rounded-t-[20px] bg-cream px-4 pb-[calc(96px+env(safe-area-inset-bottom))] pt-4 shadow-[0_-12px_40px_rgba(0,0,0,.2)]">
+            <div className="mb-3 flex items-center justify-between">
+              <span className="text-sm font-semibold">More</span>
+              <button
+                type="button"
+                aria-label="Close menu"
+                onClick={() => setMoreOpen(false)}
+                className="rounded-full p-2 hover:bg-ink/5"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                ...nav.filter(i => !mobilePrimary.includes(i.href)),
+                {
+                  label: "Settings",
+                  href: "/student/settings",
+                  icon: Settings,
+                },
+              ].map(item => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={cn(
+                    "flex min-h-[84px] flex-col items-center justify-center gap-2 rounded-[var(--radius-card)] px-2 py-3 text-center text-xs font-medium",
+                    isActive(item.href)
+                      ? "bg-ink text-white"
+                      : "bg-[var(--student-card)] text-ink ring-1 ring-ink/10"
+                  )}
+                >
+                  <item.icon className="h-5 w-5" aria-hidden="true" />
+                  {item.label}
+                </Link>
+              ))}
+              <Link
+                href="/"
+                className="flex min-h-[84px] flex-col items-center justify-center gap-2 rounded-[var(--radius-card)] bg-[var(--student-card)] px-2 py-3 text-center text-xs font-medium ring-1 ring-ink/10"
+              >
+                <Globe2 className="h-5 w-5" aria-hidden="true" />
+                Website
+              </Link>
+              <button
+                type="button"
+                onClick={signOut}
+                className="flex min-h-[84px] flex-col items-center justify-center gap-2 rounded-[var(--radius-card)] bg-[var(--student-card)] px-2 py-3 text-center text-xs font-medium text-brand-red ring-1 ring-ink/10"
+              >
+                <LogOut className="h-5 w-5" aria-hidden="true" />
+                Sign out
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      <nav
+        className="fixed inset-x-0 bottom-0 z-[60] border-t border-ink/10 bg-cream/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+        aria-label="Student"
+      >
+        <div className="mx-auto grid max-w-[560px] grid-cols-5">
+          {nav
+            .filter(item => mobilePrimary.includes(item.href))
+            .map(item => (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={isActive(item.href) ? "page" : undefined}
+                className={cn(
+                  "flex min-h-[60px] flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium",
+                  isActive(item.href) && !moreOpen
+                    ? "text-brand-red"
+                    : "text-ink/60"
+                )}
+              >
+                <item.icon className="h-[22px] w-[22px]" aria-hidden="true" />
+                {item.label === "Mock tests"
+                  ? "Mocks"
+                  : item.label === "My results"
+                    ? "Results"
+                    : item.label}
+              </Link>
+            ))}
+          <button
+            type="button"
+            aria-expanded={moreOpen}
+            onClick={() => setMoreOpen(v => !v)}
+            className={cn(
+              "flex min-h-[60px] flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium",
+              moreOpen || moreActive ? "text-brand-red" : "text-ink/60"
+            )}
+          >
+            <Menu className="h-[22px] w-[22px]" aria-hidden="true" />
+            More
+          </button>
+        </div>
+      </nav>
     </div>
   );
 }

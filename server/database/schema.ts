@@ -1,4 +1,12 @@
 import {
+  CRM_CALL_OUTCOMES,
+  CRM_FOLLOW_UP_TYPES,
+  CRM_MODES,
+  CRM_PAYMENT_ENTRY_TYPES,
+  CRM_PAYMENT_METHODS,
+  CRM_PRIORITIES,
+} from "../../shared/crm";
+import {
   int,
   mysqlEnum,
   mysqlTable,
@@ -7,6 +15,7 @@ import {
   varchar,
   boolean,
   json,
+  decimal,
   uniqueIndex,
   index,
 } from "drizzle-orm/mysql-core";
@@ -15,6 +24,7 @@ export const USER_ROLES = [
   "super_admin",
   "admin",
   "marketing",
+  "sales",
   "staff",
   "mentor",
   "student",
@@ -599,3 +609,428 @@ export type MockSection = typeof mockSections.$inferSelect;
 export type MockQuestion = typeof mockQuestions.$inferSelect;
 export type MockAttempt = typeof mockAttempts.$inferSelect;
 export type MockAnswer = typeof mockAnswers.$inferSelect;
+
+// ============================================
+// SALES CRM
+// Mirrors the Lead_Management_Sass tables so its database can be imported as is.
+// Staff ids point at app_users.id. All times are stored as UTC.
+// ============================================
+
+/** Course catalogue used by sales (separate from the website course pages). */
+export const crmCourses = mysqlTable("crm_courses", {
+  id: int("id").autoincrement().primaryKey(),
+  name: varchar("name", { length: 150 }).notNull().unique(),
+  code: varchar("code", { length: 50 }),
+  category: varchar("category", { length: 40 }).default("IELTS").notNull(),
+  defaultFee: decimal("defaultFee", { precision: 12, scale: 2 }),
+  duration: varchar("duration", { length: 100 }),
+  totalClasses: varchar("totalClasses", { length: 100 }),
+  classSchedule: varchar("classSchedule", { length: 255 }),
+  modeAvailable: varchar("modeAvailable", { length: 40 })
+    .default("Both")
+    .notNull(),
+  offerFee: decimal("offerFee", { precision: 12, scale: 2 }),
+  batchInfo: varchar("batchInfo", { length: 255 }),
+  description: text("description"),
+  isActive: boolean("isActive").default(true).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export const crmLeads = mysqlTable(
+  "crm_leads",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    /** Human id such as FL-01643. */
+    externalLeadId: varchar("externalLeadId", { length: 32 }).notNull(),
+    createdById: int("createdById"),
+    /** Who owns the lead now. */
+    assignedToId: int("assignedToId"),
+    name: varchar("name", { length: 191 }),
+    rawPhone: varchar("rawPhone", { length: 64 }),
+    /** Digits only (8801XXXXXXXXX). One lead per number. */
+    normalizedPhone: varchar("normalizedPhone", { length: 32 }),
+    whatsappUsername: varchar("whatsappUsername", { length: 100 }),
+    whatsappOptIn: boolean("whatsappOptIn").default(true).notNull(),
+    whatsappOptedOutAt: timestamp("whatsappOptedOutAt"),
+    whatsappLastInboundAt: timestamp("whatsappLastInboundAt"),
+    address: varchar("address", { length: 500 }),
+    leadSource: varchar("leadSource", { length: 120 }),
+    courseId: int("courseId"),
+    courseName: varchar("courseName", { length: 191 }),
+    leadType: varchar("leadType", { length: 40 }).default("IELTS").notNull(),
+    mode: mysqlEnum("mode", CRM_MODES),
+    status: varchar("status", { length: 80 }).default("New Lead").notNull(),
+    priority: mysqlEnum("priority", CRM_PRIORITIES),
+    nextFollowupAt: timestamp("nextFollowupAt"),
+    callAttempts: int("callAttempts").default(0).notNull(),
+    courseFee: decimal("courseFee", { precision: 12, scale: 2 }),
+    discount: decimal("discount", { precision: 12, scale: 2 })
+      .default("0.00")
+      .notNull(),
+    openingPaid: decimal("openingPaid", { precision: 12, scale: 2 })
+      .default("0.00")
+      .notNull(),
+    paid: decimal("paid", { precision: 12, scale: 2 })
+      .default("0.00")
+      .notNull(),
+    due: decimal("due", { precision: 12, scale: 2 }),
+    batchName: varchar("batchName", { length: 150 }),
+    needsReview: boolean("needsReview").default(false).notNull(),
+    reviewReasonsJson: text("reviewReasonsJson"),
+    isImported: boolean("isImported").default(false).notNull(),
+    hasLegacyUntrackedHistory: boolean("hasLegacyUntrackedHistory")
+      .default(false)
+      .notNull(),
+    legacyConversationNotes: text("legacyConversationNotes"),
+    /** Old spreadsheet columns kept as received (raw dates, raw fees, source records). */
+    legacyJson: text("legacyJson"),
+    isArchived: boolean("isArchived").default(false).notNull(),
+    archivedAt: timestamp("archivedAt"),
+    archivedById: int("archivedById"),
+    /** Bumped on every save so two people cannot overwrite each other. */
+    version: int("version").default(1).notNull(),
+    lastMeaningfulUpdatedAt: timestamp("lastMeaningfulUpdatedAt"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  },
+  table => [
+    uniqueIndex("crm_leads_external_uq").on(table.externalLeadId),
+    uniqueIndex("crm_leads_phone_uq").on(table.normalizedPhone),
+    uniqueIndex("crm_leads_wa_uq").on(table.whatsappUsername),
+    index("crm_leads_owner_status_idx").on(table.assignedToId, table.status),
+    index("crm_leads_followup_idx").on(
+      table.assignedToId,
+      table.nextFollowupAt
+    ),
+    index("crm_leads_source_idx").on(table.leadSource),
+    index("crm_leads_archived_idx").on(table.isArchived, table.status),
+    index("crm_leads_review_idx").on(table.needsReview),
+  ]
+);
+export type CrmLead = typeof crmLeads.$inferSelect;
+
+export const crmLeadNotes = mysqlTable(
+  "crm_lead_notes",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    leadId: int("leadId").notNull(),
+    authorId: int("authorId"),
+    ownerIdAtTime: int("ownerIdAtTime"),
+    body: text("body").notNull(),
+    isLegacyImported: boolean("isLegacyImported").default(false).notNull(),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  table => [index("crm_notes_lead_idx").on(table.leadId, table.createdAt)]
+);
+
+export const crmFollowUps = mysqlTable(
+  "crm_follow_ups",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    leadId: int("leadId").notNull(),
+    scheduledById: int("scheduledById"),
+    assignedToId: int("assignedToId"),
+    dueAt: timestamp("dueAt").notNull(),
+    type: mysqlEnum("type", CRM_FOLLOW_UP_TYPES).default("CALLBACK").notNull(),
+    note: varchar("note", { length: 500 }),
+    status: mysqlEnum("status", [
+      "PENDING",
+      "COMPLETED",
+      "CANCELLED",
+      "SUPERSEDED",
+    ])
+      .default("PENDING")
+      .notNull(),
+    completedAt: timestamp("completedAt"),
+    completedById: int("completedById"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  table => [
+    index("crm_followups_lead_idx").on(table.leadId, table.status),
+    index("crm_followups_owner_due_idx").on(
+      table.assignedToId,
+      table.status,
+      table.dueAt
+    ),
+  ]
+);
+
+export const crmCalls = mysqlTable(
+  "crm_calls",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    leadId: int("leadId").notNull(),
+    actorId: int("actorId").notNull(),
+    ownerIdAtTime: int("ownerIdAtTime"),
+    outcome: mysqlEnum("outcome", CRM_CALL_OUTCOMES).notNull(),
+    durationSeconds: int("durationSeconds"),
+    note: varchar("note", { length: 500 }),
+    attemptedAt: timestamp("attemptedAt").defaultNow().notNull(),
+  },
+  table => [
+    index("crm_calls_lead_idx").on(table.leadId, table.attemptedAt),
+    index("crm_calls_owner_idx").on(table.ownerIdAtTime, table.attemptedAt),
+  ]
+);
+
+/** Every hand-over of a lead. The earlier owner keeps credit for the work they did. */
+export const crmTransfers = mysqlTable(
+  "crm_transfers",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    leadId: int("leadId").notNull(),
+    fromId: int("fromId"),
+    toId: int("toId").notNull(),
+    actorId: int("actorId").notNull(),
+    note: varchar("note", { length: 500 }),
+    transferredAt: timestamp("transferredAt").defaultNow().notNull(),
+    /** Null until the new owner has seen the "leads transferred to you" notice. */
+    seenByRecipientAt: timestamp("seenByRecipientAt"),
+  },
+  table => [
+    index("crm_transfers_lead_idx").on(table.leadId, table.transferredAt),
+    index("crm_transfers_unseen_idx").on(table.toId, table.seenByRecipientAt),
+  ]
+);
+
+export const crmEnrollments = mysqlTable(
+  "crm_enrollments",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    leadId: int("leadId").notNull(),
+    enrolledById: int("enrolledById"),
+    /** Sales member credited with the enrollment. */
+    creditedToId: int("creditedToId"),
+    courseName: varchar("courseName", { length: 191 }),
+    batchName: varchar("batchName", { length: 150 }),
+    mode: mysqlEnum("mode", CRM_MODES),
+    agreedFee: decimal("agreedFee", { precision: 12, scale: 2 }),
+    discount: decimal("discount", { precision: 12, scale: 2 })
+      .default("0.00")
+      .notNull(),
+    financialsPendingReview: boolean("financialsPendingReview")
+      .default(false)
+      .notNull(),
+    status: mysqlEnum("status", ["ACTIVE", "REVERSED"])
+      .default("ACTIVE")
+      .notNull(),
+    reversedAt: timestamp("reversedAt"),
+    reversedById: int("reversedById"),
+    reversalReason: varchar("reversalReason", { length: 500 }),
+    isLegacyImported: boolean("isLegacyImported").default(false).notNull(),
+    /** The verified website enrollment created for this student, when there is one. */
+    websiteEnrollmentId: int("websiteEnrollmentId"),
+    enrolledAt: timestamp("enrolledAt").defaultNow().notNull(),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  table => [
+    index("crm_enrollments_lead_idx").on(table.leadId, table.status),
+    index("crm_enrollments_credit_idx").on(
+      table.creditedToId,
+      table.status,
+      table.enrolledAt
+    ),
+  ]
+);
+
+/** Money received (or returned) for a lead. Rows are never edited. */
+export const crmPayments = mysqlTable(
+  "crm_payments",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    leadId: int("leadId").notNull(),
+    enrollmentId: int("enrollmentId"),
+    recordedById: int("recordedById"),
+    creditedToId: int("creditedToId"),
+    entryType: mysqlEnum("entryType", CRM_PAYMENT_ENTRY_TYPES)
+      .default("PAYMENT")
+      .notNull(),
+    amount: decimal("amount", { precision: 12, scale: 2 }).notNull(),
+    method: mysqlEnum("method", CRM_PAYMENT_METHODS).default("BKASH").notNull(),
+    referenceNo: varchar("referenceNo", { length: 120 }),
+    note: varchar("note", { length: 500 }),
+    paidAt: timestamp("paidAt").defaultNow().notNull(),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  table => [
+    index("crm_payments_lead_idx").on(table.leadId, table.paidAt),
+    index("crm_payments_paid_idx").on(table.paidAt),
+  ]
+);
+
+/** The activity log: who did what to which lead, and who gets credit for it. */
+export const crmActivity = mysqlTable(
+  "crm_activity",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    externalEventId: varchar("externalEventId", { length: 100 }),
+    leadId: int("leadId").notNull(),
+    actorId: int("actorId"),
+    creditedToId: int("creditedToId"),
+    eventType: varchar("eventType", { length: 40 }).notNull(),
+    isCreationOnly: boolean("isCreationOnly").default(false).notNull(),
+    statusChanged: boolean("statusChanged").default(false).notNull(),
+    previousStatus: varchar("previousStatus", { length: 80 }),
+    newStatus: varchar("newStatus", { length: 80 }),
+    fieldsChangedJson: text("fieldsChangedJson"),
+    beforeJson: text("beforeJson"),
+    afterJson: text("afterJson"),
+    summary: varchar("summary", { length: 500 }),
+    importProvenance: varchar("importProvenance", { length: 255 }),
+    occurredAt: timestamp("occurredAt").defaultNow().notNull(),
+  },
+  table => [
+    uniqueIndex("crm_activity_external_uq").on(table.externalEventId),
+    index("crm_activity_time_idx").on(table.occurredAt, table.creditedToId),
+    index("crm_activity_lead_idx").on(table.leadId, table.occurredAt),
+    index("crm_activity_type_idx").on(table.eventType, table.occurredAt),
+  ]
+);
+
+/** When each staff member was online, for the work-hours report. */
+export const crmPresence = mysqlTable(
+  "crm_presence",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    userId: int("userId").notNull(),
+    sessionId: varchar("sessionId", { length: 128 }),
+    onlineAt: timestamp("onlineAt").notNull(),
+    lastActiveAt: timestamp("lastActiveAt").notNull(),
+    offlineAt: timestamp("offlineAt"),
+  },
+  table => [
+    index("crm_presence_user_idx").on(table.userId, table.onlineAt),
+    index("crm_presence_time_idx").on(table.onlineAt),
+  ]
+);
+
+/** Messages from the Admin to the sales team (all or one person). */
+export const crmMessages = mysqlTable(
+  "crm_messages",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    senderId: int("senderId").notNull(),
+    target: mysqlEnum("target", ["ALL", "SPECIFIC"]).default("ALL").notNull(),
+    recipientId: int("recipientId"),
+    title: varchar("title", { length: 200 }),
+    body: text("body").notNull(),
+    priority: mysqlEnum("priority", ["NORMAL", "IMPORTANT", "URGENT"])
+      .default("NORMAL")
+      .notNull(),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  table => [
+    index("crm_messages_idx").on(
+      table.target,
+      table.recipientId,
+      table.createdAt
+    ),
+  ]
+);
+
+export const crmMessageReads = mysqlTable(
+  "crm_message_reads",
+  {
+    messageId: int("messageId").notNull(),
+    userId: int("userId").notNull(),
+    readAt: timestamp("readAt").defaultNow().notNull(),
+  },
+  table => [
+    uniqueIndex("crm_message_reads_uq").on(table.messageId, table.userId),
+  ]
+);
+
+export const crmWaTemplates = mysqlTable(
+  "crm_wa_templates",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    name: varchar("name", { length: 120 }).notNull(),
+    displayName: varchar("displayName", { length: 160 }).notNull(),
+    languageCode: varchar("languageCode", { length: 16 })
+      .default("en")
+      .notNull(),
+    category: mysqlEnum("category", ["UTILITY", "MARKETING"])
+      .default("UTILITY")
+      .notNull(),
+    bodyPreview: text("bodyPreview").notNull(),
+    variableNamesJson: text("variableNamesJson").notNull(),
+    approvalStatus: mysqlEnum("approvalStatus", [
+      "APPROVED",
+      "PENDING",
+      "REJECTED",
+    ])
+      .default("APPROVED")
+      .notNull(),
+    isActive: boolean("isActive").default(true).notNull(),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  },
+  table => [
+    uniqueIndex("crm_wa_templates_uq").on(table.name, table.languageCode),
+  ]
+);
+
+export const crmWaBatches = mysqlTable(
+  "crm_wa_batches",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    actorId: int("actorId").notNull(),
+    idempotencyKey: varchar("idempotencyKey", { length: 128 }).notNull(),
+    sendMode: mysqlEnum("sendMode", ["TEXT", "TEMPLATE"]).notNull(),
+    messageBody: text("messageBody"),
+    templateId: int("templateId"),
+    templateName: varchar("templateName", { length: 120 }),
+    fallbackTemplateId: int("fallbackTemplateId"),
+    templateParamsJson: text("templateParamsJson"),
+    requestedCount: int("requestedCount").default(0).notNull(),
+    acceptedCount: int("acceptedCount").default(0).notNull(),
+    skippedCount: int("skippedCount").default(0).notNull(),
+    failedCount: int("failedCount").default(0).notNull(),
+    status: mysqlEnum("status", ["PROCESSING", "COMPLETED"])
+      .default("PROCESSING")
+      .notNull(),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    completedAt: timestamp("completedAt"),
+  },
+  table => [
+    uniqueIndex("crm_wa_batches_uq").on(table.actorId, table.idempotencyKey),
+  ]
+);
+
+export const crmWaRecipients = mysqlTable(
+  "crm_wa_recipients",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    batchId: int("batchId").notNull(),
+    requestedLeadId: int("requestedLeadId").notNull(),
+    leadId: int("leadId"),
+    phoneE164: varchar("phoneE164", { length: 24 }),
+    dedupPhoneKey: varchar("dedupPhoneKey", { length: 24 }),
+    deliveryChannel: mysqlEnum("deliveryChannel", ["TEXT", "TEMPLATE"]),
+    renderedMessage: text("renderedMessage"),
+    status: mysqlEnum("status", [
+      "PENDING",
+      "SENDING",
+      "ACCEPTED",
+      "DELIVERED",
+      "READ",
+      "SKIPPED",
+      "FAILED",
+    ])
+      .default("PENDING")
+      .notNull(),
+    skipReason: varchar("skipReason", { length: 64 }),
+    errorCode: varchar("errorCode", { length: 80 }),
+    errorMessage: varchar("errorMessage", { length: 300 }),
+    providerMessageId: varchar("providerMessageId", { length: 160 }),
+    acceptedAt: timestamp("acceptedAt"),
+    deliveredAt: timestamp("deliveredAt"),
+    readAt: timestamp("readAt"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  },
+  table => [
+    uniqueIndex("crm_wa_recipients_uq").on(table.batchId, table.dedupPhoneKey),
+    index("crm_wa_recipients_msg_idx").on(table.providerMessageId),
+  ]
+);

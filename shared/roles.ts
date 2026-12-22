@@ -2,6 +2,7 @@ export const APP_ROLES = [
   "super_admin",
   "admin",
   "marketing",
+  "sales",
   "staff",
   "mentor",
   "student",
@@ -45,6 +46,17 @@ export const ROLE_DEFINITIONS: Record<
       "Manage Meta Pixel settings",
       "Manage Conversions API settings",
       "View the public website",
+    ],
+  },
+  sales: {
+    label: "Sales",
+    description:
+      "Work admissions leads: calls, follow-ups, enrollments and payments for their own leads.",
+    permissions: [
+      "Add and work their own leads",
+      "Log calls, notes and follow-ups",
+      "Transfer leads to other sales staff",
+      "Enroll leads and record payments",
     ],
   },
   staff: {
@@ -93,7 +105,19 @@ export function canAccessAdminDashboard(role: string | null | undefined) {
 
 /** Marketing can enter the portal, but cannot use the general admin API. */
 export function canAccessAdminPortal(role: string | null | undefined) {
-  return role === "marketing" || canAccessAdminDashboard(role);
+  return (
+    role === "marketing" || role === "sales" || canAccessAdminDashboard(role)
+  );
+}
+
+/** The sales CRM: sales staff (own leads only), Admin and Super Admin (every lead). */
+export function canAccessSales(role: string | null | undefined) {
+  return role === "sales" || canManageUsers(role);
+}
+
+/** Who sees every lead and every sales member's numbers. */
+export function canManageAllLeads(role: string | null | undefined) {
+  return canManageUsers(role);
 }
 
 export function canManageMarketing(role: string | null | undefined) {
@@ -135,7 +159,13 @@ export function canManageAccountOf(
 }
 
 /** Roles an Admin ranks above. */
-const BELOW_ADMIN: AppRole[] = ["marketing", "staff", "mentor", "student"];
+const BELOW_ADMIN: AppRole[] = [
+  "marketing",
+  "sales",
+  "staff",
+  "mentor",
+  "student",
+];
 
 /**
  * Who may change an account's sign-in email: the Super Admin for every account

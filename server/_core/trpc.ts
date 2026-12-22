@@ -10,6 +10,7 @@ import {
   canManageContent,
   canManageEnrollments,
   canManageMarketing,
+  canAccessSales,
   canAccessStudentDashboard,
 } from "@shared/roles";
 
@@ -93,6 +94,29 @@ export const marketingProcedure = t.procedure.use(
       });
     }
     return next({ ctx: { ...ctx, user: ctx.user } });
+  })
+);
+
+/** The sales CRM: Sales, Admin and Super Admin, each with a real account row to own leads. */
+export const salesProcedure = t.procedure.use(
+  t.middleware(async opts => {
+    const { ctx, next } = opts;
+    if (!ctx.user) {
+      throw new TRPCError({ code: "UNAUTHORIZED", message: UNAUTHED_ERR_MSG });
+    }
+    let user = ctx.user;
+    if (user.openId === "local:admin") {
+      const account = await localAdminAccount(user);
+      if (account?.role === "super_admin" && account.isActive)
+        user = appUserToAuthUser(account);
+    }
+    if (!user.openId.startsWith("app:") || !canAccessSales(user.role)) {
+      throw new TRPCError({
+        code: "FORBIDDEN",
+        message: "Sales access required",
+      });
+    }
+    return next({ ctx: { ...ctx, user } });
   })
 );
 

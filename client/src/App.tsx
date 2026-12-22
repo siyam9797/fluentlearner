@@ -22,6 +22,29 @@ const AdminCourses = dynamic(() => import("./screens/AdminCourses"));
 const AdminSuccessStories = dynamic(
   () => import("./screens/AdminSuccessStories")
 );
+const AdminSales = dynamic(() => import("./screens/AdminSales"));
+const AdminSalesLead = dynamic(() => import("./screens/AdminSalesLead"));
+const SalesFollowUps = dynamic(() =>
+  import("./screens/AdminSalesPages").then(m => m.SalesFollowUps)
+);
+const SalesDues = dynamic(() =>
+  import("./screens/AdminSalesPages").then(m => m.SalesDues)
+);
+const SalesReports = dynamic(() =>
+  import("./screens/AdminSalesPages").then(m => m.SalesReports)
+);
+const SalesCourses = dynamic(() =>
+  import("./screens/AdminSalesPages").then(m => m.SalesCourses)
+);
+const SalesActivity = dynamic(() =>
+  import("./screens/AdminSalesPages").then(m => m.SalesActivity)
+);
+const SalesMessages = dynamic(() =>
+  import("./screens/AdminSalesPages").then(m => m.SalesMessages)
+);
+const SalesWorkHours = dynamic(() =>
+  import("./screens/AdminSalesPages").then(m => m.SalesWorkHours)
+);
 const AdminTransactions = dynamic(() => import("./screens/AdminTransactions"));
 const AdminBatches = dynamic(() => import("./screens/AdminBatches"));
 const AdminWebsite = dynamic(() => import("./screens/AdminWebsite"));
@@ -118,6 +141,21 @@ function Router() {
           editId={Number(
             pathname.match(/^\/admin\/success-stories\/(\d+)\/edit$/)?.[1]
           )}
+        />
+      );
+    else if (pathname === "/admin/sales") screen = <AdminSales />;
+    else if (pathname === "/admin/sales/followups") screen = <SalesFollowUps />;
+    else if (pathname === "/admin/sales/dues") screen = <SalesDues />;
+    else if (pathname === "/admin/sales/reports") screen = <SalesReports />;
+    else if (pathname === "/admin/sales/courses") screen = <SalesCourses />;
+    else if (pathname === "/admin/sales/activity") screen = <SalesActivity />;
+    else if (pathname === "/admin/sales/messages") screen = <SalesMessages />;
+    else if (pathname === "/admin/sales/hours") screen = <SalesWorkHours />;
+    else if (/^\/admin\/sales\/\d+$/.test(pathname))
+      screen = (
+        <AdminSalesLead
+          key={pathname}
+          id={Number(pathname.match(/^\/admin\/sales\/(\d+)$/)?.[1])}
         />
       );
     else if (pathname === "/admin/transactions") screen = <AdminTransactions />;

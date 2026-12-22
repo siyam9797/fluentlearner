@@ -119,6 +119,7 @@ import {
   usersRouter,
 } from "./mockRouters";
 import * as mock from "./mockDb";
+import { salesRouter } from "./salesRouters";
 import { deleteMediaFile, listMediaFiles, renameMediaFile } from "./media";
 
 /** Window for counting failed sign-ins and password checks. */
@@ -1316,6 +1317,7 @@ export const appRouter = router({
   users: usersRouter,
   learningResources: learningResourcesRouter,
   student: studentRouter,
+  sales: salesRouter,
 });
 
 export type AppRouter = typeof appRouter;

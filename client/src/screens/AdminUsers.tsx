@@ -26,6 +26,7 @@ const roleTone: Record<AppRole, string> = {
   super_admin: "info",
   admin: "warning",
   marketing: "info",
+  sales: "info",
   staff: "",
   mentor: "info",
   student: "inactive",

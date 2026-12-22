@@ -25,6 +25,7 @@ import {
 } from "@/lib/adminAppearance";
 import {
   canAccessAdminPortal,
+  canAccessSales,
   canManageContent,
   canManageEnrollments,
   canManageUsers,
@@ -46,6 +47,7 @@ import {
   LayoutTemplate,
   LogOut,
   Megaphone,
+  PhoneCall,
   Menu,
   Moon,
   Sun,
@@ -68,6 +70,8 @@ type NavigationItem = {
   /** Admin, Super Admin and Staff only (payments). */
   enrollmentManagement?: boolean;
   staffOnly?: boolean;
+  /** Sales, Admin and Super Admin (the sales CRM). */
+  salesAccess?: boolean;
   /** Shown to the Super Admin only. */
   superAdminOnly?: boolean;
   /** Sub-menu shown under the item while one of its pages is open. */
@@ -121,6 +125,24 @@ function AdminPortalTheme({
 
   return null;
 }
+
+/** Sales accounts stay inside the CRM and their own profile. */
+const salesAllowed = (path: string) =>
+  path === "/admin/sales" ||
+  path.startsWith("/admin/sales/") ||
+  path === "/admin/profile";
+
+/** Sales CRM pages, shown under the Sales menu item. */
+const SALES_MENU: NonNullable<NavigationItem["children"]> = [
+  { label: "Leads", href: "/admin/sales" },
+  { label: "Follow-ups", href: "/admin/sales/followups" },
+  { label: "Dues", href: "/admin/sales/dues" },
+  { label: "Reports", href: "/admin/sales/reports" },
+  { label: "Courses", href: "/admin/sales/courses" },
+  { label: "Activity", href: "/admin/sales/activity" },
+  { label: "Messages", href: "/admin/sales/messages" },
+  { label: "Work hours", href: "/admin/sales/hours" },
+];
 
 const navigationGroups: { label: string; items: NavigationItem[] }[] = [
   {
@@ -200,6 +222,13 @@ const navigationGroups: { label: string; items: NavigationItem[] }[] = [
         href: "/admin/instructors",
         icon: UserRound,
         contentManagement: true,
+      },
+      {
+        label: "Sales",
+        href: "/admin/sales",
+        icon: PhoneCall,
+        salesAccess: true,
+        children: SALES_MENU,
       },
       {
         label: "Transactions",
@@ -368,6 +397,8 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       location !== "/admin/profile"
     )
       navigate("/admin/settings");
+    if (user?.role === "sales" && !salesAllowed(location))
+      navigate("/admin/sales");
   }, [location, user?.role]);
 
   useEffect(() => {
@@ -402,6 +433,12 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     return (
       <div className="min-h-screen grid place-items-center">
         Administrator access is required.
+      </div>
+    );
+  if (user.role === "sales" && !salesAllowed(location))
+    return (
+      <div className="min-h-screen grid place-items-center text-sm">
+        Opening Sales…
       </div>
     );
   if (
@@ -495,26 +532,46 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   } as AdminThemeStyle;
 
   const visibleNavigationGroups: { label: string; items: NavigationItem[] }[] =
-    user.role === "marketing"
+    user.role === "sales"
       ? [
           {
-            label: "Marketing",
+            label: "Sales",
             items: [
               {
-                label: "Meta tracking",
-                href: "/admin/settings",
-                icon: Megaphone,
+                label: "Sales",
+                href: "/admin/sales",
+                icon: PhoneCall,
+                children: SALES_MENU,
               },
             ],
           },
         ]
-      : navigationGroups;
+      : user.role === "marketing"
+        ? [
+            {
+              label: "Marketing",
+              items: [
+                {
+                  label: "Meta tracking",
+                  href: "/admin/settings",
+                  icon: Megaphone,
+                },
+              ],
+            },
+          ]
+        : navigationGroups;
 
   const sidebar = (
     <aside className="admin-sidebar flex h-full w-[260px] flex-col bg-[var(--admin-background)] px-3 py-3">
       <button
         onClick={() =>
-          go(user.role === "marketing" ? "/admin/settings" : "/admin")
+          go(
+            user.role === "marketing"
+              ? "/admin/settings"
+              : user.role === "sales"
+                ? "/admin/sales"
+                : "/admin"
+          )
         }
         className="px-1 text-left"
         aria-label="Dashboard"
@@ -542,6 +599,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                     (!item.enrollmentManagement ||
                       canManageEnrollments(user.role)) &&
                     (!item.superAdminOnly || user.role === "super_admin") &&
+                    (!item.salesAccess || canAccessSales(user.role)) &&
                     (!item.staffOnly || user.role === "staff")
                 )
                 .map(item => {
