@@ -34,16 +34,30 @@ export type MockQuestionType =
   | "short_answers";
 
 /**
- * While true, students see Speaking as "Coming soon" and can't start Speaking tests.
+ * While true, Speaking is hidden from students; the Super Admin sees it as "Coming soon".
+ * Nobody can start Speaking tests.
  * Admins can still build and grade them. Set to false to open Speaking to students.
  */
 export const SPEAKING_COMING_SOON = true;
 
 /**
- * While true, the student Mock tests page shows "Coming soon" and no new timed exam can be
- * started. Practice is unaffected. Set to false to open Mock tests to students.
+ * While true, Mock tests are hidden from students; the Super Admin sees the page as "Coming soon".
+ * No new timed exam can be started. Practice is unaffected. Set to false to open Mock tests to students.
  */
 export const MOCK_TESTS_COMING_SOON = true;
+
+/**
+ * While true, the My batch page is hidden from students; the Super Admin still sees it.
+ * Set to false to show it to students.
+ */
+export const MY_BATCH_HIDDEN = true;
+
+/**
+ * While true, the "Resource files" tab on the Resources page and its files are closed to
+ * students; the Super Admin still sees them. Vocabulary and Listening stay open to everyone.
+ * Set to false to open the files to students.
+ */
+export const RESOURCE_FILES_HIDDEN = true;
 
 export const MODULE_LABELS: Record<MockModule, string> = {
   reading: "Reading",

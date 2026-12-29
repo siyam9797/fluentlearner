@@ -32,7 +32,9 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import {
   canAccessAdminDashboard,
   canAccessStudentDashboard,
+  canSeeUpcoming,
 } from "@shared/roles";
+import { MOCK_TESTS_COMING_SOON, MY_BATCH_HIDDEN } from "@shared/mock";
 import { trpc } from "@/lib/trpc";
 import { Link, useLocation } from "@/lib/router";
 import { cn } from "@/lib/utils";
@@ -149,6 +151,7 @@ export default function StudentShell({
     backgroundColor: background,
   } as CSSProperties;
 
+  const showBatch = !MY_BATCH_HIDDEN || canSeeUpcoming(user?.role);
   const nav = [
     { label: "Dashboard", href: "/student", icon: LayoutDashboard },
     {
@@ -160,9 +163,13 @@ export default function StudentShell({
         { label: "Full practice", href: "/student/practice/full" },
       ],
     },
-    { label: "Mock tests", href: "/student/mocks", icon: ClipboardCheck },
+    ...(!MOCK_TESTS_COMING_SOON || canSeeUpcoming(user?.role)
+      ? [{ label: "Mock tests", href: "/student/mocks", icon: ClipboardCheck }]
+      : []),
     { label: "My results", href: "/student/results", icon: BarChart3 },
-    { label: "My batch", href: "/student/batch", icon: CalendarDays },
+    ...(showBatch
+      ? [{ label: "My batch", href: "/student/batch", icon: CalendarDays }]
+      : []),
     { label: "Resources", href: "/student/resources", icon: FolderOpen },
     { label: "Typing practice", href: "/student/typing", icon: Keyboard },
     { label: "My profile", href: "/student/profile", icon: UserRound },
@@ -381,14 +388,16 @@ export default function StudentShell({
                 <UserRound className="h-4 w-4" />
                 My profile
               </button>
-              <button
-                type="button"
-                onClick={() => go("/student/batch")}
-                className="flex w-full items-center gap-3 rounded-[var(--radius-control)] px-3 py-2.5 text-left text-sm text-white/65 hover:bg-white/8 hover:text-white"
-              >
-                <CalendarDays className="h-4 w-4" />
-                My batch
-              </button>
+              {showBatch && (
+                <button
+                  type="button"
+                  onClick={() => go("/student/batch")}
+                  className="flex w-full items-center gap-3 rounded-[var(--radius-control)] px-3 py-2.5 text-left text-sm text-white/65 hover:bg-white/8 hover:text-white"
+                >
+                  <CalendarDays className="h-4 w-4" />
+                  My batch
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => go("/student/resources")}
@@ -509,7 +518,7 @@ export default function StudentShell({
         </main>
       </div>
 
-      {/* Mobile: bottom tab bar with the four main areas and a "More" sheet. */}
+      {/* Mobile: bottom tab bar with the main areas and a "More" sheet. */}
       {moreOpen && (
         <div
           className="fixed inset-0 z-50 lg:hidden"
@@ -581,7 +590,7 @@ export default function StudentShell({
         className="fixed inset-x-0 bottom-0 z-[60] border-t border-ink/10 bg-cream/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
         aria-label="Student"
       >
-        <div className="mx-auto grid max-w-[560px] grid-cols-5">
+        <div className="mx-auto grid max-w-[560px] auto-cols-fr grid-flow-col">
           {nav
             .filter(item => mobilePrimary.includes(item.href))
             .map(item => (

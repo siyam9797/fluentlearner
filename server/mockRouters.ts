@@ -34,9 +34,12 @@ import {
   canChangeEmailOf,
   canCreateUserWithRole,
   canManageAccountOf,
+  canSeeUpcoming,
 } from "@shared/roles";
 import {
   BOOK_SERIES_KEYS,
+  RESOURCE_FILES_HIDDEN,
+  SPEAKING_COMING_SOON,
   choiceSelectionCount,
   sectionLimit,
 } from "@shared/mock";
@@ -778,18 +781,23 @@ export const studentRouter = router({
 
   // Password changes for every account, students included, use auth.changePassword.
 
-  tests: studentProcedure.query(({ ctx }) =>
-    mock.listStudentTests(ctx.user.id)
-  ),
+  tests: studentProcedure.query(async ({ ctx }) => {
+    const tests = await mock.listStudentTests(ctx.user.id);
+    return SPEAKING_COMING_SOON && !canSeeUpcoming(ctx.user.role)
+      ? tests.filter(test => test.module !== "speaking")
+      : tests;
+  }),
 
   batch: studentProcedure.query(({ ctx }) => mock.getStudentBatch(ctx.user.id)),
 
   /**
    * Drive resources never show their Drive link to students: they get our portal link
-   * (/api/resources/:id/file), which checks access and streams the file from Drive.
+   * (/api/resources/:id/file), which checks access and streams the file from Drive. That check
+   * uses this list, so hiding resources here closes their files too.
    */
-  resources: studentProcedure.query(async ({ ctx }) =>
-    (await mock.listStudentResources(ctx.user.id)).map(row => {
+  resources: studentProcedure.query(async ({ ctx }) => {
+    if (RESOURCE_FILES_HIDDEN && !canSeeUpcoming(ctx.user.role)) return [];
+    return (await mock.listStudentResources(ctx.user.id)).map(row => {
       const drive = parseDriveLink(row.resource.fileUrl);
       return drive
         ? {
@@ -801,8 +809,8 @@ export const studentRouter = router({
             },
           }
         : { ...row, resource: { ...row.resource, driveKind: null } };
-    })
-  ),
+    });
+  }),
 
   vocabulary: studentProcedure.query(() => mock.listVocabulary(true)),
 

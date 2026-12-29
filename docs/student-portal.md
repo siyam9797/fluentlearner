@@ -6,18 +6,18 @@ Accounts are created by an admin or staff member (**Admin → Users**), or autom
 
 ## Sections
 
-| Path                    | Section         | What it shows                                                                                                                                          |
-| ----------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `/student`              | Dashboard       | Tests home: best band per module, recent results, quick links                                                                                          |
-| `/student/practice`     | Practice        | **Practice by question type** (drill one type, e.g. Matching Headings, across the published tests), **Full practice tests**, and the Cambridge library |
-| `/student/mocks`        | Mock tests      | Published tests to take as a timed exam                                                                                                                |
-| `/student/results`      | My results      | All attempts with score, band, status and links to each result                                                                                         |
-| `/student/batch`        | My batch        | The batch from the student's enrollment (matched by email), course and start date                                                                      |
-| `/student/resources`    | Resources       | Files for everyone or for the student's batch, plus the vocabulary list                                                                                |
-| `/student/typing`       | Typing practice | Typing speed and accuracy drills on built-in passages (`components/student/typingPassages.ts`)                                                         |
-| `/student/profile`      | My profile      | Name, target band, avatar upload, enrollments                                                                                                          |
-| `/student/settings`     | Settings        | Change password (`auth.changePassword`)                                                                                                                |
-| `/student/attempts/:id` | Attempt         | The exam screen while in progress, then the result page                                                                                                |
+| Path                    | Section         | What it shows                                                                                                                                                                                    |
+| ----------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/student`              | Dashboard       | Tests home: best band per module, recent results, quick links                                                                                                                                    |
+| `/student/practice`     | Practice        | **Practice by question type** (drill one type, e.g. Matching Headings, across the published tests), **Full practice tests**, and the Cambridge library                                           |
+| `/student/mocks`        | Mock tests      | Published tests to take as a timed exam. Hidden from students while `MOCK_TESTS_COMING_SOON` is true (Super Admin only).                                                                         |
+| `/student/results`      | My results      | All attempts with score, band, status and links to each result                                                                                                                                   |
+| `/student/batch`        | My batch        | The batch from the student's enrollment (matched by email), course and start date. Hidden from students while `MY_BATCH_HIDDEN` is true (Super Admin only).                                      |
+| `/student/resources`    | Resources       | Files for everyone or for the student's batch, plus the vocabulary list. The Resource files tab and its files are hidden from students while `RESOURCE_FILES_HIDDEN` is true (Super Admin only). |
+| `/student/typing`       | Typing practice | Typing speed and accuracy drills on built-in passages (`components/student/typingPassages.ts`)                                                                                                   |
+| `/student/profile`      | My profile      | Name, target band, avatar upload, enrollments                                                                                                                                                    |
+| `/student/settings`     | Settings        | Change password (`auth.changePassword`)                                                                                                                                                          |
+| `/student/attempts/:id` | Attempt         | The exam screen while in progress, then the result page                                                                                                                                          |
 
 ## Taking a test
 

@@ -58,6 +58,7 @@ import { fileToBase64 } from "@/lib/fileToBase64";
 import { trpc, type RouterOutputs } from "@/lib/trpc";
 import { Link, useLocation } from "@/lib/router";
 import { cn } from "@/lib/utils";
+import { canSeeUpcoming } from "@shared/roles";
 import type { DriveKind } from "@shared/googleDrive";
 import {
   BOOK_SERIES,
@@ -69,6 +70,8 @@ import {
   seriesModuleTitle,
   SPEAKING_COMING_SOON,
   MOCK_TESTS_COMING_SOON,
+  MY_BATCH_HIDDEN,
+  RESOURCE_FILES_HIDDEN,
   type MockModule,
 } from "@shared/mock";
 
@@ -84,7 +87,7 @@ const MODULE_ORDER: MockModule[] = [
   "writing",
   "speaking",
 ];
-/** Speaking is closed to students for now: its tests show "Coming soon" and can't be started. */
+/** Speaking is closed for now: students don't see it, the Super Admin sees it as "Coming soon". */
 const isComingSoon = (module: MockModule) =>
   SPEAKING_COMING_SOON && module === "speaking";
 const comingSoon = {
@@ -301,12 +304,19 @@ function QuestionTypePractice({
   const starting = start.isPending;
   const [module, setModule] = useState<MockModule>("reading");
   const [openType, setOpenType] = useState<string | null>(null);
-  const types = PRACTICE_TYPES[module];
+  const showUpcoming = canSeeUpcoming(useAuth().user?.role);
+  const modules = MODULE_ORDER.filter(
+    item => showUpcoming || !isComingSoon(item)
+  );
   const setsFor = (key: string) =>
     tests.flatMap(test => {
       const drill = test.drills[key];
       return drill ? [{ test, drill }] : [];
     });
+  // Types without any test yet are "Coming soon" too.
+  const types = PRACTICE_TYPES[module].filter(
+    type => showUpcoming || setsFor(type.key).length > 0
+  );
   const actionFor = (key: string, { test, drill }: DrillSet) =>
     isComingSoon(test.module)
       ? comingSoon
@@ -345,7 +355,7 @@ function QuestionTypePractice({
         role="tablist"
         aria-label="Module"
       >
-        {MODULE_ORDER.map(item => {
+        {modules.map(item => {
           const Icon = MODULE_ICONS[item];
           const count = tests.filter(
             test => test.module === item && Object.keys(test.drills).length > 0
@@ -419,6 +429,12 @@ function QuestionTypePractice({
           );
         })}
       </div>
+
+      {!types.length && (
+        <p className="text-ink/60">
+          No {MODULE_LABELS[module]} practice is available yet.
+        </p>
+      )}
 
       {openInfo && openSets.length > 0 && (
         <div className="mt-4 rounded-[var(--radius-card)] bg-[var(--student-card)] ring-1 ring-ink/8">
@@ -772,6 +788,7 @@ function TestsHome({
         openTest.modes.exam.inProgressAttemptId ? "exam" : "practice"
       )
     : undefined;
+  const showUpcoming = canSeeUpcoming(user?.role);
   const mocksClosed = MOCK_TESTS_COMING_SOON && libraryMode === "exam";
   const suggestedTest =
     continueTest ??
@@ -787,7 +804,9 @@ function TestsHome({
     if (initialMode) setLibraryMode(initialMode);
   }, [initialMode]);
 
-  const bestByModule = MODULE_ORDER.map(module => {
+  const bestByModule = MODULE_ORDER.filter(
+    module => showUpcoming || !isComingSoon(module)
+  ).map(module => {
     const bands = allTests
       .filter(t => t.module === module && t.bestBand !== null)
       .map(t => t.bestBand!);
@@ -903,7 +922,7 @@ function TestsHome({
                   View all results <ArrowRight className="h-4 w-4" />
                 </Link>
               </div>
-              <dl className="mt-5 grid grid-cols-2 gap-3">
+              <dl className="mt-5 grid grid-cols-2 gap-3 [&>:last-child:nth-child(odd)]:col-span-2">
                 {bestByModule.map(({ module, best }) => {
                   const Icon = MODULE_ICONS[module];
                   const value = best ?? 0;
@@ -1005,7 +1024,7 @@ function TestsHome({
                 : "Pick a module, then drill one IELTS question type at a time. Answers and explanations appear after you submit."
               : "Complete timed papers under realistic exam conditions."}
         </p>
-        {!initialMode && (
+        {!initialMode && (!MOCK_TESTS_COMING_SOON || showUpcoming) && (
           <div
             className="mt-6 inline-flex rounded-[var(--radius-control)] bg-sand p-1"
             role="tablist"
@@ -1409,11 +1428,13 @@ function ListeningLibrary() {
 }
 
 function ResourcesPage() {
+  const { user } = useAuth();
+  const showFiles = !RESOURCE_FILES_HIDDEN || canSeeUpcoming(user?.role);
   const { data: rows = [], isLoading } = trpc.student.resources.useQuery();
   const { data: vocabularyRows = [], isLoading: vocabularyLoading } =
     trpc.student.vocabulary.useQuery();
   const [view, setView] = useState<"files" | "vocabulary" | "listening">(
-    "files"
+    showFiles ? "files" : "vocabulary"
   );
   const [wordSearch, setWordSearch] = useState("");
   const [topic, setTopic] = useState("All");
@@ -1500,20 +1521,24 @@ function ResourcesPage() {
       </p>
       <h1 className="text-[36px] sm:text-[44px]">Resources</h1>
       <p className="mt-3 max-w-2xl text-ink/60">
-        Files, recordings, links, and study materials shared by your mentor.
+        {showFiles
+          ? "Files, recordings, links, and study materials shared by your mentor."
+          : "Build your vocabulary and practise your listening."}
       </p>
 
       <div className="mt-7 inline-flex rounded-[var(--radius-control)] bg-sand p-1">
-        <button
-          type="button"
-          onClick={() => setView("files")}
-          className={cn(
-            "rounded-[7px] px-5 py-2.5 text-sm font-medium",
-            view === "files" ? "bg-ink text-white" : "text-ink/60"
-          )}
-        >
-          Resource files
-        </button>
+        {showFiles && (
+          <button
+            type="button"
+            onClick={() => setView("files")}
+            className={cn(
+              "rounded-[7px] px-5 py-2.5 text-sm font-medium",
+              view === "files" ? "bg-ink text-white" : "text-ink/60"
+            )}
+          >
+            Resource files
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setView("vocabulary")}
@@ -2605,16 +2630,28 @@ const DRIVE_KIND_LABELS: Record<DriveKind, string> = {
 };
 
 export default function StudentDashboard() {
-  const [pathname] = useLocation();
+  const [pathname, navigate] = useLocation();
+  const { user } = useAuth();
+  // Pages closed to students for now; old links to them open the dashboard.
+  const pageHidden =
+    !!user &&
+    !canSeeUpcoming(user.role) &&
+    ((MOCK_TESTS_COMING_SOON && pathname === "/student/mocks") ||
+      (MY_BATCH_HIDDEN && pathname === "/student/batch"));
+  useEffect(() => {
+    if (pageHidden) navigate("/student");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pageHidden]);
   let content = <TestsHome />;
   if (pathname === "/student/practice")
     content = <TestsHome initialMode="practice" />;
   else if (pathname === "/student/practice/full")
     content = <TestsHome initialMode="practice" practiceView="full" />;
-  else if (pathname === "/student/mocks")
+  else if (pathname === "/student/mocks" && !pageHidden)
     content = <TestsHome initialMode="exam" />;
   else if (pathname === "/student/results") content = <ResultsHistory />;
-  else if (pathname === "/student/batch") content = <BatchPage />;
+  else if (pathname === "/student/batch" && !pageHidden)
+    content = <BatchPage />;
   else if (pathname === "/student/resources") content = <ResourcesPage />;
   else if (pathname === "/student/typing") content = <TypingPracticePage />;
   else if (pathname === "/student/profile") content = <StudentProfilePage />;

@@ -129,6 +129,11 @@ export function canAccessStudentDashboard(role: string | null | undefined) {
   return role === "student" || role === "super_admin";
 }
 
+/** Student features marked "Coming soon": students don't see them at all, only the Super Admin does. */
+export function canSeeUpcoming(role: string | null | undefined) {
+  return role === "super_admin";
+}
+
 export function canManageUsers(role: string | null | undefined) {
   return role === "super_admin" || role === "admin";
 }
