@@ -50,7 +50,6 @@ function siteSettingsFrom(
 
     // Stats
     totalScorers: getNumber("stat_total_scorers", SITE_STATS.TOTAL_SCORERS),
-    successRate: getNumber("stat_success_rate", SITE_STATS.SUCCESS_RATE),
     avgBandScore: get("stat_avg_band", SITE_STATS.AVG_BAND_SCORE),
     yearsExperience: getNumber(
       "stat_years_experience",

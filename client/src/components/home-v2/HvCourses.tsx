@@ -131,7 +131,7 @@ export default function HvCourses() {
           <HvButton
             href={V2.courses}
             variant="outline"
-            className="hidden md:inline-flex"
+            className="hidden shrink-0 md:inline-flex"
           >
             {t("v2_home_courses_button")}
           </HvButton>

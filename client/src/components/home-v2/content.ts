@@ -6,7 +6,7 @@
  * - no row / null → `legacyKey` value (shared with the original site) → `default`
  * - "" → deliberately left blank
  *
- * Text supports tokens: {scorers} {successRate} {avgBand} {years} {founder}
+ * Text supports tokens: {scorers} {avgBand} {years} {founder}
  * Headings that show round photos mark each photo position with [img].
  */
 import { BRAND, CONTACT, SITE_STATS } from "@/lib/siteConstants";
@@ -160,8 +160,7 @@ const show = (key: string, label = "Show this section"): V2Field => ({
 
 const PILL_HELP =
   "Use [img] where a round photo should appear inside the heading.";
-const TOKEN_HELP =
-  "Tokens: {scorers} {successRate} {avgBand} {years} {founder}";
+const TOKEN_HELP = "Tokens: {scorers} {avgBand} {years} {founder}";
 const WHATSAPP_HELP = "Pre-filled WhatsApp message.";
 
 export const V2_SECTIONS: V2Section[] = [
@@ -215,9 +214,12 @@ export const V2_SECTIONS: V2Section[] = [
     page: "Site-wide",
     title: "Header buttons",
     description:
-      "Button beside the menu (and at the bottom of the mobile menu). It opens the enroll page.",
+      "Student login link and enroll button beside the menu (and at the bottom of the mobile menu). The login link is also in the footer.",
     preview: "/",
-    fields: [text("v2_nav_enroll_text", "Header button", "Enroll Now")],
+    fields: [
+      text("v2_nav_login_text", "Student login link", "Student Login"),
+      text("v2_nav_enroll_text", "Header button", "Enroll Now"),
+    ],
   },
   {
     id: "contact",
@@ -282,12 +284,6 @@ export const V2_SECTIONS: V2Section[] = [
           legacyKey: "stat_total_scorers",
           help: "A number, e.g. 10000 or 10K.",
         }
-      ),
-      text(
-        "v2_stat_success_rate",
-        "Success rate (%)",
-        String(SITE_STATS.SUCCESS_RATE),
-        { legacyKey: "stat_success_rate" }
       ),
       text(
         "v2_stat_avg_band",
@@ -470,11 +466,17 @@ export const V2_SECTIONS: V2Section[] = [
         "{scorers}+ successful scorers",
         { help: TOKEN_HELP }
       ),
-      text("v2_home_hero_card_label", "Red card label", "Success rate"),
+      text("v2_home_hero_card_value", "Red card large text", "1-to-1"),
+      text(
+        "v2_home_hero_card_label",
+        "Red card label",
+        "mentoring with Zahid Sir",
+        { help: "Completes the large text above it." }
+      ),
       area(
         "v2_home_hero_card_text",
         "Red card text",
-        "Join {scorers}+ students who reached their target band with us",
+        "Join the students who reached their target band with us",
         { help: TOKEN_HELP }
       ),
       image("v2_home_hero_image", "Banner image", "", {
@@ -560,7 +562,6 @@ export const V2_SECTIONS: V2Section[] = [
         { help: PILL_HELP }
       ),
       text("v2_numbers_label_scorers", "Students label", "Successful Scorers"),
-      text("v2_numbers_label_rate", "Success rate label", "Success Rate"),
       text("v2_numbers_label_band", "Band score label", "Average Band Score"),
       text("v2_numbers_label_years", "Years label", "Years of Mentoring"),
     ],
@@ -647,11 +648,10 @@ export const V2_SECTIONS: V2Section[] = [
         itemLabel: "Stat",
         help: TOKEN_HELP,
         itemFields: [
-          { name: "value", label: "Number (e.g. 100%)" },
+          { name: "value", label: "Number (e.g. 8.0+)" },
           { name: "label", label: "Label" },
         ],
         default: [
-          { value: "100%", label: "VIP success" },
           { value: "8.0+", label: "Score-focused" },
           { value: "{scorers}+", label: "IELTS scorers" },
         ],
@@ -813,7 +813,7 @@ export const V2_SECTIONS: V2Section[] = [
       area(
         "v2_about_story_text_2",
         "Second paragraph",
-        "With {scorers}+ successful scorers and a {successRate}% success rate, we believe personal attention beats crowded classrooms. Every student gets one-to-one mentoring that targets their own strengths and weaknesses, backed by mock tests, detailed writing reviews and support right up to exam day.",
+        "With {scorers}+ successful scorers, we believe personal attention beats crowded classrooms. Every student gets one-to-one mentoring that targets their own strengths and weaknesses, backed by mock tests, detailed writing reviews and support right up to exam day.",
         { help: `${TOKEN_HELP}. Leave blank to hide.` }
       ),
       show("v2_about_numbers_show", "Show numbers block"),
@@ -995,7 +995,6 @@ export const V2_SECTIONS: V2Section[] = [
         "Students stat label",
         "Successful scorers"
       ),
-      text("v2_stories_stat_rate", "Success rate stat label", "Success rate"),
       text("v2_stories_stat_band", "Band stat label", "Average band"),
       text("v2_stories_filter_all", "“All” filter label", "All stories"),
       text(
@@ -1155,7 +1154,7 @@ export const V2_SECTIONS: V2Section[] = [
           {
             question: "Why should I choose FluentLearner over other platforms?",
             answer:
-              "You get one-to-one mentoring, a proven track record of {scorers}+ successful students and a {successRate}% success rate, plus practical course plans at accessible prices.",
+              "You get one-to-one mentoring and a proven track record of {scorers}+ successful students, plus practical course plans at accessible prices.",
           },
           {
             question: "Do you provide a certificate after course completion?",

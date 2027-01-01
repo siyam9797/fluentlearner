@@ -1,5 +1,6 @@
 import { Check, Quote } from "lucide-react";
 import { useV2Content } from "./useV2Content";
+import { cn } from "@/lib/utils";
 import { HvButton, Reveal, formatCompact } from "./primitives";
 import { responsiveImage, optimizedSrc } from "@/lib/image";
 
@@ -8,7 +9,10 @@ export default function HvAbout() {
   const label = ss.t("v2_home_about_label");
   const description = ss.t("v2_home_about_description");
   const tagline = ss.t("v2_home_about_tagline");
-  const quote = ss.t("v2_home_about_quote").trim().replace(/^["“]|["”]$/g, "");
+  const quote = ss
+    .t("v2_home_about_quote")
+    .trim()
+    .replace(/^["“]|["”]$/g, "");
   const quoteBy = ss.t("v2_home_about_quote_by");
   const stats = ss
     .list("v2_home_about_stats")
@@ -64,7 +68,12 @@ export default function HvAbout() {
           )}
 
           {stats.length > 0 && (
-            <dl className="mt-10 grid w-full grid-cols-3 divide-x divide-white/20 border-y border-white/20">
+            <dl
+              className={cn(
+                "mt-10 grid w-full divide-x divide-white/20 border-y border-white/20",
+                stats.length < 3 ? "grid-cols-2" : "grid-cols-3"
+              )}
+            >
               {stats.map((stat, i) => (
                 <div
                   key={i}

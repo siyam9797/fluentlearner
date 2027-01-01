@@ -9,7 +9,6 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useV2Content } from "./useV2Content";
-import { useCountUp, useScrollAnimation } from "@/hooks/useScrollAnimation";
 import { cn } from "@/lib/utils";
 import { PillText, Reveal, formatCompact } from "./primitives";
 import { usePillImages } from "./hooks";
@@ -49,17 +48,20 @@ function Stat({
   suffix,
   label,
   first,
+  className,
 }: {
   value: string;
   suffix: string;
   label: string;
   first?: boolean;
+  className?: string;
 }) {
   return (
     <div
       className={cn(
         "flex flex-col items-center gap-3 sm:items-start lg:border-l lg:border-ink/20 lg:py-5 lg:pl-10",
-        first && "lg:border-l-0 lg:pl-0"
+        first && "lg:border-l-0 lg:pl-0",
+        className
       )}
     >
       <div className="flex items-start text-[50px] sm:text-[60px] lg:text-[80px] font-semibold leading-none">
@@ -76,16 +78,10 @@ function Stat({
 export default function HvNumbers() {
   const ss = useV2Content();
   const pills = usePillImages();
-  const { ref, isVisible } = useScrollAnimation(0.3);
 
   const bandMatch = /^(\d+(?:\.\d+)?)(.*)$/.exec(ss.avgBandScore.trim());
   const bandValue = bandMatch ? parseFloat(bandMatch[1]) : 7;
   const bandSuffix = bandMatch?.[2] || "";
-
-  const scorers = useCountUp(ss.totalScorers, 2000, isVisible);
-  const rate = useCountUp(ss.successRate, 1800, isVisible);
-  const band = useCountUp(Math.round(bandValue * 10), 1600, isVisible);
-  const years = useCountUp(ss.yearsExperience, 1400, isVisible);
 
   return (
     <section className="py-20 lg:py-32">
@@ -101,28 +97,22 @@ export default function HvNumbers() {
           </h2>
         </Reveal>
 
-        <div
-          ref={ref}
-          className="grid w-full grid-cols-2 gap-x-6 gap-y-10 lg:grid-cols-4 lg:gap-x-10"
-        >
+        <div className="grid w-full grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:gap-x-10">
           <Stat
             first
-            value={formatCompact(scorers)}
+            value={formatCompact(ss.totalScorers)}
             suffix="+"
             label={ss.t("v2_numbers_label_scorers")}
           />
           <Stat
-            value={String(rate)}
-            suffix="%"
-            label={ss.t("v2_numbers_label_rate")}
-          />
-          <Stat
-            value={(band / 10).toFixed(1)}
+            value={bandValue.toFixed(1)}
             suffix={bandSuffix}
             label={ss.t("v2_numbers_label_band")}
           />
           <Stat
-            value={String(years)}
+            // Third of three: centred on its own row while there are two columns.
+            className="col-span-2 sm:col-span-1"
+            value={String(ss.yearsExperience)}
             suffix="+"
             label={ss.t("v2_numbers_label_years")}
           />

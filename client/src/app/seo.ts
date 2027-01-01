@@ -7,6 +7,7 @@ import type { Course } from "@server/database/schema";
 import { coursePriceAmount } from "@server/payments";
 import { coursePriceAt } from "@shared/coursePrice";
 import { siteShareImagePath, SHARE_IMAGE_SETTING } from "@shared/shareImage";
+import { LEGAL_PAGES, LEGAL_PAGES_APPROVED } from "@/lib/legalPages";
 import type { Metadata } from "next";
 import { siteUrl } from "./siteUrl";
 
@@ -52,9 +53,17 @@ export function pageMetadata(
   settings: Settings
 ): Metadata | null {
   const page = PAGES[path];
-  if (!page) return null;
-  const title = content(settings, `v2_${page.id}_seo_title`);
-  const description = content(settings, `v2_${page.id}_seo_description`);
+  // Drafts get no metadata, so the caller keeps them out of search results.
+  const legal = LEGAL_PAGES_APPROVED
+    ? LEGAL_PAGES.find(item => item.path === path)
+    : undefined;
+  if (!page && !legal) return null;
+  const title = legal
+    ? `${legal.title} | FluentLearner`
+    : content(settings, `v2_${page.id}_seo_title`);
+  const description = legal
+    ? legal.description
+    : content(settings, `v2_${page.id}_seo_description`);
   const url = pageUrl(path);
   const image = {
     url: absolute(siteShareImagePath(settings?.[SHARE_IMAGE_SETTING])),
@@ -122,7 +131,6 @@ function faqPage(faqs: { question?: string; answer?: string }[]) {
 function processFaqs(settings: Settings) {
   const tokens: Record<string, string> = {
     scorers: content(settings, "v2_stat_total_scorers"),
-    successRate: content(settings, "v2_stat_success_rate").replace(/%+$/, ""),
     founder: content(settings, "v2_founder_name"),
   };
   try {

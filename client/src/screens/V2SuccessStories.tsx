@@ -142,13 +142,12 @@ export default function V2SuccessStories() {
         title={t("v2_stories_header_title")}
         description={t("v2_stories_header_description")}
       >
-        <dl className="grid w-full grid-cols-3 gap-4 border-t border-ink/15 pt-6">
+        <dl className="grid w-full grid-cols-2 gap-4 border-t border-ink/15 pt-6">
           {[
             {
               value: `${formatCompact(ss.totalScorers)}+`,
               label: t("v2_stories_stat_scorers"),
             },
-            { value: `${ss.successRate}%`, label: t("v2_stories_stat_rate") },
             { value: ss.avgBandScore, label: t("v2_stories_stat_band") },
           ].map(stat => (
             <div key={stat.label}>

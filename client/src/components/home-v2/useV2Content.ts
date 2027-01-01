@@ -175,10 +175,6 @@ export function useV2Content() {
     raw("v2_stat_total_scorers"),
     SITE_STATS.TOTAL_SCORERS
   );
-  const successRate = parseNumber(
-    raw("v2_stat_success_rate"),
-    SITE_STATS.SUCCESS_RATE
-  );
   const avgBandScore = raw("v2_stat_avg_band") || SITE_STATS.AVG_BAND_SCORE;
   const yearsExperience = parseNumber(
     raw("v2_stat_years_experience"),
@@ -188,7 +184,6 @@ export function useV2Content() {
 
   const tokens: Record<string, string> = {
     scorers: formatCompact(totalScorers),
-    successRate: String(successRate),
     avgBand: avgBandScore,
     years: String(yearsExperience),
     founder: founderName,
@@ -239,7 +234,6 @@ export function useV2Content() {
     },
     whatsappNumber,
     totalScorers,
-    successRate,
     avgBandScore,
     yearsExperience,
     founderName,
