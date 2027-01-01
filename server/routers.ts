@@ -633,19 +633,20 @@ export const appRouter = router({
       .input(z.object({ paymentID: z.string() }))
       .query(async ({ input, ctx }) => {
         if (!isValidPaymentId(input.paymentID)) return null;
-        const summary = await onlinePaymentSummary(input.paymentID);
+        const summary = await onlinePaymentSummary(
+          input.paymentID,
+          ctx.user?.email
+        );
         if (!summary) return null;
         // The generated password is only shown to the student who was just signed in to that account.
         const cookie = ctx.req.headers.get("cookie") ?? "";
         const match = new RegExp(
           `(?:^|;\\s*)${NEW_PASSWORD_COOKIE}=([^;]+)`
         ).exec(cookie);
-        const signedInAsStudent =
-          ctx.user?.email?.toLowerCase() === summary.email.toLowerCase();
         return {
           ...summary,
           password:
-            summary.account === "created" && signedInAsStudent && match
+            summary.account === "created" && summary.isOwner && match
               ? decodeURIComponent(match[1])
               : null,
         };

@@ -15,7 +15,7 @@
  * Only "new"/"reused" accounts are signed in automatically — otherwise paying with someone else's email would log you in as them.
  * adminNotes carries `[account:<kind>:<userId>]` so the callback knows which case applies.
  */
-import { and, eq, like, or } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "./db";
 import { appUsers, enrollments, courses } from "./database/schema";
 import { notifyOwner } from "./_core/notification";
@@ -40,11 +40,22 @@ type Gateway = "bKash" | "SSLCommerz";
 const pendingTxn = (gateway: Gateway, paymentID: string) =>
   `${gateway.toLowerCase()}:${paymentID}`;
 
-/** Payment IDs (bKash paymentID, SSLCommerz tran_id) are plain tokens; anything else is rejected before it reaches a query. */
+const PAYMENT_ID_FORMAT: Record<Gateway, RegExp> = {
+  // Chosen by bKash (so far 26 letters and digits). "_" and "-" are allowed inside, since matching is exact.
+  bKash: /^[A-Za-z0-9][A-Za-z0-9_-]{9,79}$/,
+  // Our own tran_id, built in startSslcommerzEnrollment.
+  SSLCommerz: /^FL\d{1,10}T[0-9a-z]{8,9}$/,
+};
+
+/** Whether this looks like a payment ID (of `gateway`, or of any gateway). Anything else never reaches a query. */
 export const isValidPaymentId = (
-  value: string | null | undefined
+  value: string | null | undefined,
+  gateway?: Gateway
 ): value is string =>
-  typeof value === "string" && /^[A-Za-z0-9_-]{6,100}$/.test(value);
+  typeof value === "string" &&
+  (gateway
+    ? PAYMENT_ID_FORMAT[gateway].test(value)
+    : Object.values(PAYMENT_ID_FORMAT).some(format => format.test(value)));
 
 /** Public site origin for bKash callbacks and redirects (PUBLIC_SITE_URL wins, e.g. behind a proxy). */
 export function requestOrigin(req: Request) {
@@ -59,6 +70,20 @@ export function requestOrigin(req: Request) {
 }
 const paymentNote = (gateway: Gateway, paymentID: string) =>
   `${gateway} payment ${paymentID}`;
+
+/** The payment ID in a note written as "(<gateway> payment <ID>)", or null unless there is exactly one. */
+export function readPaymentId(notes: string | null, gateway: Gateway) {
+  const parts = (notes ?? "").split(`(${paymentNote(gateway, "")}`);
+  const end = parts[1]?.indexOf(")") ?? -1;
+  return parts.length === 2 && end > 0 ? parts[1].slice(0, end) : null;
+}
+
+/**
+ * SQL: the ID inside adminNotes equals `paymentID`, byte for byte. Never use LIKE here: "_" and "%" in
+ * an ID would match other people's payments.
+ */
+export const hasPaymentId = (gateway: Gateway, paymentID: string) =>
+  sql`cast(substring_index(substring_index(${enrollments.adminNotes}, ${`(${paymentNote(gateway, "")}`}, -1), ')', 1) as binary) = cast(${paymentID} as binary)`;
 
 /** Cookie that carries the generated password from the bKash callback to the confirmation screen. */
 export const NEW_PASSWORD_COOKIE = "fl_enroll_pw";
@@ -200,6 +225,9 @@ export async function startBkashEnrollment(
       payerReference: input.studentMobile,
       callbackURL: input.callbackURL,
     });
+    // Never send a student to pay under an ID the callback would then refuse.
+    if (!isValidPaymentId(payment.paymentID, "bKash"))
+      throw new BkashError("The payment could not be started.");
     await markStarted(enrollmentId, account, "bKash", payment.paymentID);
     return { bkashURL: payment.bkashURL };
   } catch (error) {
@@ -252,16 +280,19 @@ async function removeUnusedAccount(notes: string | null) {
 
 type PendingRow = typeof enrollments.$inferSelect;
 
+/** The one enrollment with exactly this payment ID. */
 async function findCheckout(gateway: Gateway, paymentID: string) {
+  if (!isValidPaymentId(paymentID, gateway)) return null;
   const database = await db();
-  const [row] = await database
+  const found = await database
     .select()
     .from(enrollments)
-    .where(
-      like(enrollments.adminNotes, `%${paymentNote(gateway, paymentID)})%`)
-    )
-    .limit(1);
-  return row ?? null;
+    .where(hasPaymentId(gateway, paymentID))
+    .limit(2);
+  const rows = found.filter(
+    row => readPaymentId(row.adminNotes, gateway) === paymentID
+  );
+  return rows.length === 1 ? rows[0] : null;
 }
 
 /** Removes a pending checkout that was cancelled or failed. */
@@ -441,48 +472,39 @@ function sslcommerzMethodLabel(cardType?: string, issuer?: string) {
   return cardType?.split("-")[1]?.trim() || cardType || "SSLCommerz";
 }
 
-/** What the confirmation screen shows; only for completed payments. */
-export async function onlinePaymentSummary(paymentID: string) {
-  const database = await db();
-  const [row] = await database
-    .select({
-      id: enrollments.id,
-      status: enrollments.status,
-      studentName: enrollments.studentName,
-      studentEmail: enrollments.studentEmail,
-      adminNotes: enrollments.adminNotes,
-      transactionId: enrollments.transactionId,
-      paymentAmount: enrollments.paymentAmount,
-      paymentMethod: enrollments.paymentMethod,
-      courseName: courses.name,
-      courseNameEn: courses.nameEn,
-    })
-    .from(enrollments)
-    .leftJoin(courses, eq(courses.id, enrollments.courseId))
-    .where(
-      or(
-        like(enrollments.adminNotes, `%${paymentNote("bKash", paymentID)})%`),
-        like(
-          enrollments.adminNotes,
-          `%${paymentNote("SSLCommerz", paymentID)})%`
-        )
-      )
-    )
-    .limit(1);
+/**
+ * What the confirmation screen shows; only for completed payments. Anyone holding the payment ID can ask,
+ * so it carries no name, email or mobile: only whether the viewer is the student who paid.
+ */
+export async function onlinePaymentSummary(
+  paymentID: string,
+  viewerEmail: string | null | undefined
+) {
+  const row =
+    (await findCheckout("bKash", paymentID)) ??
+    (await findCheckout("SSLCommerz", paymentID));
   if (!row || row.status !== "verified") return null;
+  const database = await db();
+  const [course] = await database
+    .select({ name: courses.name, nameEn: courses.nameEn })
+    .from(courses)
+    .where(eq(courses.id, row.courseId))
+    .limit(1);
   return {
+    /** Shared with the server-side Meta event, so the purchase is counted once. */
     enrollmentId: row.id,
-    studentName: row.studentName,
-    course: row.courseNameEn || row.courseName || "",
+    course: course?.nameEn || course?.name || "",
     amount: row.paymentAmount,
     trxID: row.transactionId,
     /** "bKash", "Nagad", "Rocket", a card brand… */
     method: (row.paymentMethod ?? "").replace(/ \(online\)$/, ""),
-    email: row.studentEmail ?? "",
     /** "created" when this payment made the account, "existing" when it was added to one the student already had. */
     account:
       readAccountTag(row.adminNotes)?.kind === "existing"
         ? ("existing" as const)
         : ("created" as const),
+    isOwner:
+      Boolean(row.studentEmail) &&
+      viewerEmail?.toLowerCase() === row.studentEmail?.toLowerCase(),
   };
 }

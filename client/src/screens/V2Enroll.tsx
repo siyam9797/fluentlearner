@@ -142,6 +142,11 @@ export default function V2Enroll() {
     { paymentID: paymentID ?? "" },
     { enabled: paymentResult === "success" && Boolean(paymentID), retry: false }
   );
+  // The summary never carries an email: the student's own session supplies it.
+  const { data: me, isLoading: meLoading } = trpc.auth.me.useQuery(undefined, {
+    enabled: Boolean(summary.data?.isOwner),
+  });
+  const loginEmail = summary.data?.isOwner ? (me?.email ?? "") : "";
   const start = trpc.payments.bkashStart.useMutation();
   // Nagad, Rocket and cards go through SSLCommerz.
   const startOther = trpc.payments.sslcommerzStart.useMutation();
@@ -286,7 +291,7 @@ export default function V2Enroll() {
         {header}
         <section className="pb-20 pt-12 lg:pb-32 lg:pt-16">
           <div className="mx-auto max-w-[1262px] px-5 sm:px-8">
-            {summary.isLoading ? (
+            {summary.isLoading || meLoading ? (
               <div className="flex justify-center py-16" role="status">
                 <Loader2 className="h-8 w-8 animate-spin" />
                 <span className="sr-only">Confirming your payment</span>
@@ -323,9 +328,9 @@ export default function V2Enroll() {
                     <>
                       <strong className="font-semibold">
                         This course has been added to your existing account
-                      </strong>{" "}
-                      ({summary.data.email}). Log in with your usual password to
-                      see it.
+                      </strong>
+                      {loginEmail && ` (${loginEmail})`}. Log in with your usual
+                      password to see it.
                     </>
                   )}
                 </p>
@@ -339,7 +344,7 @@ export default function V2Enroll() {
                       <div>
                         <dt className="text-sm text-ink/70">Email</dt>
                         <dd className="mt-1 font-medium [overflow-wrap:anywhere]">
-                          {summary.data.email}
+                          {loginEmail || "The email you enrolled with"}
                         </dd>
                       </div>
                       <div>
@@ -353,7 +358,7 @@ export default function V2Enroll() {
                               type="button"
                               onClick={() => {
                                 navigator.clipboard?.writeText(
-                                  `Email: ${summary.data!.email}\nPassword: ${summary.data!.password}`
+                                  `Email: ${loginEmail}\nPassword: ${summary.data!.password}`
                                 );
                                 setCopied(true);
                                 setTimeout(() => setCopied(false), 2000);
@@ -392,9 +397,12 @@ export default function V2Enroll() {
                       `${taka(summary.data.amount)} with ${summary.data.method || "online payment"}`,
                     ],
                     ["Transaction ID", summary.data.trxID],
-                    ["Login email", summary.data.email],
+                    ...(loginEmail ? [["Login email", loginEmail]] : []),
                   ].map(([label, value]) => (
-                    <div key={label} className="bg-sand p-5">
+                    <div
+                      key={label}
+                      className="bg-sand p-5 sm:last:odd:col-span-2"
+                    >
                       <dt className="text-sm text-ink/70">{label}</dt>
                       <dd className="mt-1 font-medium [overflow-wrap:anywhere]">
                         {value || "—"}
