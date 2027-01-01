@@ -892,10 +892,14 @@ export default function V2Enroll() {
                         <dd className="text-right">{course.schedule}</dd>
                       </div>
                     )}
-                    <div className="flex justify-between gap-4">
-                      <dt className="text-ash">Payment</dt>
-                      <dd>bKash</dd>
-                    </div>
+                    {available && (
+                      <div className="flex justify-between gap-4">
+                        <dt className="text-ash">Payment</dt>
+                        <dd className="text-right">
+                          {bkashReady ? "bKash" : "Arranged on WhatsApp"}
+                        </dd>
+                      </div>
+                    )}
                   </dl>
                   {step > 1 && (
                     <button
