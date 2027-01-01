@@ -18,7 +18,7 @@ Docker is **not** installed on this server. The Docker / Compose setup at the en
 
 ## Automatic releases (GitHub Actions)
 
-`.github/workflows/ci-cd.yml` runs the type check, tests and build on every pull request and every push to `main`. When they pass on `main`, it deploys that commit through `scripts/ci-deploy.sh`, which runs the same `npm run deploy` as a manual release.
+`.github/workflows/ci-cd.yml` runs the type check, tests and build on every pull request and every push to `main`. When they pass on `main`, it deploys that commit through `scripts/ci-deploy.sh`, which runs the same `npm run deploy` as a manual release. The payment tests run against a temporary MySQL 8.0 database that the workflow builds from `server/database/*.sql`; if that database is missing, the run fails instead of skipping them.
 
 - **A release with a new or changed SQL file stops** before touching the site. Apply the SQL on the server, then go to **Actions → CI/CD → Run workflow** and tick **migrations applied**.
 - **Logs:** Actions logs are public, so they show only the result. The full output is in `~/backups/ci-deploy.log` on the server.

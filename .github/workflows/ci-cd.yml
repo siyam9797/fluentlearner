@@ -19,6 +19,19 @@ jobs:
     name: Check, test and build
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # A database that exists only for this run, for the payment tests. The
+    # password opens nothing else; live credentials are never given to tests.
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci-only
+          MYSQL_DATABASE: fl_ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pci-only"
+          --health-interval=5s --health-timeout=5s --health-retries=20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,7 +40,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      - name: Build the test database
+        run: node scripts/ci-database.mjs
+        env:
+          DATABASE_URL: mysql://root:ci-only@127.0.0.1:3306/fl_ci
       - run: npm test
+        env:
+          DATABASE_URL: mysql://root:ci-only@127.0.0.1:3306/fl_ci
       - run: npm run build
 
   deploy:
