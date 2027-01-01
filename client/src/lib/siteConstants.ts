@@ -10,8 +10,6 @@
 export const SITE_STATS = {
   /** Total successful scorers (displayed as "10K+") */
   TOTAL_SCORERS: 10000,
-  /** Success rate percentage (displayed as "95%") */
-  SUCCESS_RATE: 95,
   /** Average band score display string */
   AVG_BAND_SCORE: "7.0+",
   /** Years of experience */

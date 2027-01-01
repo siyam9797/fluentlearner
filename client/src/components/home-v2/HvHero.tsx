@@ -128,14 +128,12 @@ export default function HvHero() {
             )}
             style={delay(300)}
           >
-            <div className="flex flex-col gap-3">
-              <div className="text-[60px] lg:text-[80px] font-semibold leading-none">
-                {ss.successRate}%
-              </div>
-              <h2 className="text-lg text-white">
-                {ss.t("v2_home_hero_card_label")}
-              </h2>
-            </div>
+            <h2 className="flex flex-col gap-3 text-white">
+              <span className="text-[60px] lg:text-[80px] font-semibold leading-none">
+                {ss.t("v2_home_hero_card_value")}
+              </span>{" "}
+              <span className="text-lg">{ss.t("v2_home_hero_card_label")}</span>
+            </h2>
             <div className="flex items-end justify-between gap-6">
               <p className="text-white/90">{ss.t("v2_home_hero_card_text")}</p>
               <ArrowButton href={V2.stories} label="See success stories" />

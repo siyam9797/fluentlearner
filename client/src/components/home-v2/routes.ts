@@ -9,6 +9,8 @@ export const V2 = {
   stories: "/success-stories",
   process: "/how-it-works",
   contact: "/contact",
+  /** The student portal, which shows the sign-in form to signed-out visitors. */
+  studentLogin: "/student",
   enroll: (courseId?: number) =>
     courseId && courseId > 0 ? `/enroll?courseId=${courseId}` : "/enroll",
 } as const;

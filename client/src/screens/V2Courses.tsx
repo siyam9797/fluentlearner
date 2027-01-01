@@ -92,7 +92,12 @@ export default function V2Courses() {
               </h2>
               <p className="mt-3 text-ash">{t("v2_courses_advice_text")}</p>
             </div>
-            <HvButton href={adviceHref} variant="red" external>
+            <HvButton
+              href={adviceHref}
+              variant="red"
+              external
+              className="shrink-0"
+            >
               {t("v2_courses_advice_button")}
             </HvButton>
           </Reveal>

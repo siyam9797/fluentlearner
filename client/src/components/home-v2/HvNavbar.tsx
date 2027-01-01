@@ -88,7 +88,7 @@ export default function HvNavbar() {
                 <MenuLink
                   item={link}
                   className={cn(
-                    "relative flex items-center gap-1 px-5 py-2 text-base font-medium transition-colors hover:text-brand-red",
+                    "relative flex items-center gap-1 px-2.5 py-2 text-base font-medium transition-colors hover:text-brand-red xl:px-5",
                     active && "text-brand-red"
                   )}
                 >
@@ -127,7 +127,13 @@ export default function HvNavbar() {
           })}
         </nav>
 
-        <div className="hidden lg:block">
+        <div className="hidden lg:flex items-center gap-4 xl:gap-5">
+          <Link
+            href={V2.studentLogin}
+            className="whitespace-nowrap py-2 text-base font-medium transition-colors hover:text-brand-red"
+          >
+            {c.t("v2_nav_login_text")}
+          </Link>
           <HvButton href={V2.enroll()} variant="outline" className="py-3">
             {c.t("v2_nav_enroll_text")}
           </HvButton>
@@ -180,6 +186,13 @@ export default function HvNavbar() {
           ))}
           <HvButton href={V2.enroll()} variant="dark" className="mt-5 w-full">
             {c.t("v2_nav_enroll_text")}
+          </HvButton>
+          <HvButton
+            href={V2.studentLogin}
+            variant="outline"
+            className="mt-3 w-full"
+          >
+            {c.t("v2_nav_login_text")}
           </HvButton>
         </div>
       </div>

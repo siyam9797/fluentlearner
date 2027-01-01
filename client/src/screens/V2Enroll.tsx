@@ -16,6 +16,7 @@ import {
   Users,
 } from "lucide-react";
 import WhatsAppIcon from "@/components/WhatsAppIcon";
+import { enrollLink } from "@/lib/enrollMessage";
 import { trpc } from "@/lib/trpc";
 import { useSearch } from "@/lib/router";
 import { cn } from "@/lib/utils";
@@ -174,6 +175,14 @@ export default function V2Enroll() {
   const amount = priceAmount(course?.price);
   const bkashReady = available?.bkash ?? false;
   const otherReady = available?.sslcommerz ?? false;
+  const paymentLabel =
+    bkashReady && otherReady
+      ? "bKash, Nagad, Rocket or card"
+      : bkashReady
+        ? "bKash"
+        : otherReady
+          ? "Nagad, Rocket or card"
+          : "Arranged on WhatsApp";
 
   // Coming back from a cancelled/failed payment: restore what the student typed.
   useEffect(() => {
@@ -711,10 +720,9 @@ export default function V2Enroll() {
                   Your student account
                 </p>
                 <p className="mb-6 text-ink/70">
-                  After payment we create your student account and show you a
-                  password — you can change it anytime in your dashboard
-                  settings. Already have an account? Enter the same email and
-                  we'll add the course to it.
+                  {c.onlinePayment
+                    ? "After payment we create your student account and show you a password — you can change it anytime in your dashboard settings. Already have an account? Enter the same email and we'll add the course to it."
+                    : "Once your enrollment is confirmed, our team will help you set up your student account."}
                 </p>
                 <FieldRow label="Email *" error={errors.studentEmail}>
                   <input
@@ -735,7 +743,11 @@ export default function V2Enroll() {
                     <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Change
                     course
                   </button>
-                  <ActionButton type="submit">Continue to payment</ActionButton>
+                  <ActionButton type="submit">
+                    {c.onlinePayment
+                      ? "Continue to payment"
+                      : "Continue on WhatsApp"}
+                  </ActionButton>
                 </div>
               </form>
             )}
@@ -775,7 +787,11 @@ export default function V2Enroll() {
                       Message us on WhatsApp and we'll help you enroll.
                     </p>
                     <HvButton
-                      href={c.whatsapp("v2_enroll_help_message")}
+                      href={enrollLink(
+                        c.whatsappNumber,
+                        courseTitle,
+                        details.studentName
+                      )}
                       variant="dark"
                       external
                       className="mt-5"
@@ -892,10 +908,12 @@ export default function V2Enroll() {
                         <dd className="text-right">{course.schedule}</dd>
                       </div>
                     )}
-                    <div className="flex justify-between gap-4">
-                      <dt className="text-ash">Payment</dt>
-                      <dd>bKash</dd>
-                    </div>
+                    {available && (
+                      <div className="flex justify-between gap-4">
+                        <dt className="text-ash">Payment</dt>
+                        <dd className="text-right">{paymentLabel}</dd>
+                      </div>
+                    )}
                   </dl>
                   {step > 1 && (
                     <button

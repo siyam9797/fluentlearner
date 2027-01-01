@@ -6,6 +6,7 @@ import { V2 } from "./routes";
 import { MenuLink } from "./HvNavbar";
 import { useV2Content } from "./useV2Content";
 import SiteLogo from "@/components/SiteLogo";
+import { LEGAL_PAGES, LEGAL_PAGES_VISIBLE } from "@/lib/legalPages";
 
 const socialClass =
   "flex h-10 w-10 items-center justify-center rounded-full border border-white/15 text-ash transition-colors hover:border-brand-red hover:bg-brand-red hover:text-white";
@@ -88,20 +89,24 @@ export default function HvFooter() {
             </div>
           </div>
 
-          {pages.length > 0 && (
-            <div className="flex flex-col gap-3">
-              <h3 className="mb-2 text-lg text-cream">
-                {ss.t("v2_footer_explore_title")}
-              </h3>
-              {pages.map(page => (
-                <MenuLink
-                  key={page.id}
-                  item={page}
-                  className="text-ash transition-colors hover:text-cream"
-                />
-              ))}
-            </div>
-          )}
+          <div className="flex flex-col gap-3">
+            <h3 className="mb-2 text-lg text-cream">
+              {ss.t("v2_footer_explore_title")}
+            </h3>
+            {pages.map(page => (
+              <MenuLink
+                key={page.id}
+                item={page}
+                className="text-ash transition-colors hover:text-cream"
+              />
+            ))}
+            <Link
+              href={V2.studentLogin}
+              className="text-ash transition-colors hover:text-cream"
+            >
+              {ss.t("v2_nav_login_text")}
+            </Link>
+          </div>
 
           <div className="flex flex-col gap-3">
             <h3 className="mb-2 text-lg text-cream">
@@ -147,8 +152,24 @@ export default function HvFooter() {
           </div>
         </div>
 
-        <div className="flex flex-col gap-3 border-t border-white/10 pt-8 text-sm text-ash sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 border-t border-white/10 pt-8 text-sm text-ash sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           <p>{ss.t("v2_footer_text")}</p>
+          {LEGAL_PAGES_VISIBLE && (
+            <nav
+              aria-label="Legal"
+              className="flex flex-wrap gap-x-5 gap-y-2 sm:order-last sm:w-full lg:order-none lg:w-auto"
+            >
+              {LEGAL_PAGES.map(page => (
+                <Link
+                  key={page.path}
+                  href={page.path}
+                  className="transition-colors hover:text-cream"
+                >
+                  {page.label}
+                </Link>
+              ))}
+            </nav>
+          )}
           <p>
             Built by{" "}
             <a

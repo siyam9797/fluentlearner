@@ -7,6 +7,7 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import HomeV2 from "./screens/HomeV2";
 import type { MockModule } from "@shared/mock";
+import { findLegalPage } from "./lib/legalPages";
 
 // Every screen except the home page loads on demand, so visitors to the public site
 // don't download the admin and student apps.
@@ -17,6 +18,7 @@ const V2SuccessStories = dynamic(() => import("./screens/V2SuccessStories"));
 const V2HowItWorks = dynamic(() => import("./screens/V2HowItWorks"));
 const V2Contact = dynamic(() => import("./screens/V2Contact"));
 const V2Enroll = dynamic(() => import("./screens/V2Enroll"));
+const V2Legal = dynamic(() => import("./screens/V2Legal"));
 const AdminDashboard = dynamic(() => import("./screens/AdminDashboard"));
 const AdminCourses = dynamic(() => import("./screens/AdminCourses"));
 const AdminSuccessStories = dynamic(
@@ -95,6 +97,8 @@ function Router() {
   if (pathname === "/how-it-works") return <V2HowItWorks />;
   if (pathname === "/contact") return <V2Contact />;
   if (pathname === "/enroll") return <V2Enroll />;
+  const legalPage = findLegalPage(pathname);
+  if (legalPage) return <V2Legal key={pathname} page={legalPage} />;
   // Student mock test area
   if (
     [

@@ -15,6 +15,10 @@ v2 became the main site on 2026-10-10. It previously ran at `/home-2` and `/v2/*
 | `/contact`           | `V2Contact`        | WhatsApp, phone and email channels. The message form opens WhatsApp with the message pre-filled and does not store anything        |
 | `/enroll`            | `V2Enroll`         | Online checkout. See [payments.md](payments.md)                                                                                    |
 
+**Student Login** links to `/student` from the desktop header, mobile menu and footer. The label is the `v2_nav_login_text` field.
+
+**Privacy, Terms and Refund pages** (`/privacy-policy`, `/terms`, `/refund-policy`, screen `V2Legal`) are unapproved drafts. The pages and their footer links show only on a local dev server. In production they are hidden until `LEGAL_PAGES_APPROVED` is set to `true` in `client/src/lib/legalPages.ts`, which also adds them to the sitemap.
+
 Sections live in `client/src/components/home-v2/` (`Hv*.tsx`) and share `primitives.tsx`, `font.ts` and `hooks.ts`. All internal URLs come from `routes.ts` (`V2.home`, `V2.course(slug)`, `V2.enroll(courseId)` …). `toV2Href()` rewrites old `/home-2` and `/v2/...` links saved in menus.
 
 Courses, stories and settings are rendered on the server and passed in through `PublicDataContext` (see [architecture.md](architecture.md#server-rendered-public-data)), with live tRPC queries as a fallback.
@@ -32,9 +36,15 @@ A value is resolved in this order:
 2. if there is no row or it is `null`: the field's `legacyKey` value (shared with the v1 settings), and then
 3. the field's `default`.
 
+Some fields also have an `offline` wording, used instead of `default` while no payment gateway is on. The server sets the `online_payment_on` public setting (`server/publicSiteSettings.ts`). Text saved on Admin → Website still wins over both, so a saved value does not follow the payment switch.
+
+The "Enroll on WhatsApp" button on `/enroll` sends a fixed message with the course and the student's name (`client/src/lib/enrollMessage.ts`), never their phone number or email.
+
+**To do with online payment:** add a terms checkbox to `/enroll`, once the legal pages are approved.
+
 An empty string `""` means "deliberately blank".
 
-Text may contain tokens that are filled in at render time: `{scorers}`, `{successRate}`, `{avgBand}`, `{years}`, `{founder}`. In headings that show round photos, `[img]` marks each photo position.
+Text may contain tokens that are filled in at render time: `{scorers}`, `{avgBand}`, `{years}`, `{founder}`. In headings that show round photos, `[img]` marks each photo position.
 
 **To add an editable field,** add it to the right section in `V2_FIELDS` with a `key`, `type` and `default`, then read it with `useV2Content()` in the component. The admin form picks it up automatically.
 
