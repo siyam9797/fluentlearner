@@ -24,7 +24,7 @@ export async function GET(request: Request) {
   const status = url.searchParams.get("status") ?? "failure";
   const target = new URL("/enroll", requestOrigin(request));
 
-  if (!isValidPaymentId(paymentID)) {
+  if (!isValidPaymentId(paymentID, "bKash")) {
     target.searchParams.set("payment", "failure");
     return redirect(target);
   }

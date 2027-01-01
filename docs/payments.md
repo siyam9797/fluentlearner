@@ -36,7 +36,7 @@ The callbacks are idempotent: handling the same payment twice is safe. The SSLCo
 
 **Amount:** parsed from the course's `price` string (e.g. `৳8,500` → `8500` BDT). The client never sends the amount.
 
-**Payment IDs** are validated as `^[A-Za-z0-9_-]{6,100}$` before they reach any query.
+**Payment IDs** are checked against the gateway's own format (`isValidPaymentId`) and then matched exactly: the ID is extracted from `adminNotes` and compared byte for byte (`hasPaymentId`, `readPaymentId`). Never look one up with `LIKE`, because `_` and `%` would match other people's payments. The result lookup returns no name, email or mobile; the page shows the login email from the student's own session.
 
 ### Student accounts at checkout
 

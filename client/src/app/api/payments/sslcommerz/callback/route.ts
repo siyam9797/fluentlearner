@@ -43,7 +43,7 @@ async function handle(request: Request) {
   // Server-to-server notification: complete the payment even if the student closed the tab.
   if (step === "ipn") {
     const paid = ["VALID", "VALIDATED"].includes(data.get("status") ?? "");
-    if (isValidPaymentId(tranId) && paid)
+    if (isValidPaymentId(tranId, "SSLCommerz") && paid)
       await completeSslcommerzPayment(tranId, "success", valId).catch(error =>
         console.error("[SSLCommerz] IPN failed:", error)
       );
@@ -51,7 +51,7 @@ async function handle(request: Request) {
   }
 
   const target = new URL("/enroll", requestOrigin(request));
-  if (!isValidPaymentId(tranId)) {
+  if (!isValidPaymentId(tranId, "SSLCommerz")) {
     target.searchParams.set("payment", "failure");
     return redirect(target);
   }
