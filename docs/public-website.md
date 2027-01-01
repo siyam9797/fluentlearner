@@ -36,6 +36,8 @@ A value is resolved in this order:
 2. if there is no row or it is `null`: the field's `legacyKey` value (shared with the v1 settings), and then
 3. the field's `default`.
 
+Some fields also have an `offline` wording, used instead of `default` while no payment gateway is on. The server sets the `online_payment_on` public setting (`server/publicSiteSettings.ts`). Text saved on Admin → Website still wins over both, so a saved value does not follow the payment switch.
+
 An empty string `""` means "deliberately blank".
 
 Text may contain tokens that are filled in at render time: `{scorers}`, `{avgBand}`, `{years}`, `{founder}`. In headings that show round photos, `[img]` marks each photo position.

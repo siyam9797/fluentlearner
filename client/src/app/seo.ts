@@ -2,7 +2,7 @@
  * Search and link-preview data for the public pages, built on the server so crawlers get one
  * title, description and canonical per page in the first HTML response.
  */
-import { V2_FIELDS } from "@/components/home-v2/content";
+import { fieldDefault, V2_FIELDS } from "@/components/home-v2/content";
 import type { Course } from "@server/database/schema";
 import { coursePriceAmount } from "@server/payments";
 import { coursePriceAt } from "@shared/coursePrice";
@@ -31,9 +31,8 @@ function content(settings: Settings, key: string): string {
   if (stored !== null && stored !== undefined) return stored;
   const legacy = field.legacyKey ? settings?.[field.legacyKey] : null;
   if (legacy) return legacy;
-  return typeof field.default === "string"
-    ? field.default
-    : JSON.stringify(field.default);
+  const value = fieldDefault(field, settings);
+  return typeof value === "string" ? value : JSON.stringify(value);
 }
 
 /** Plain one-line text (no tags, collapsed spaces, ~200 characters). */

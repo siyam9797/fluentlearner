@@ -2,6 +2,8 @@ import { trpc } from "@/lib/trpc";
 import { usePublicData } from "@/contexts/PublicDataContext";
 import { SITE_STATS } from "@/lib/siteConstants";
 import {
+  fieldDefault,
+  isOnlinePaymentOn,
   V2_FIELDS,
   type V2Field,
   type V2ListItem,
@@ -14,11 +16,9 @@ import { toV2Href } from "./routes";
 type Settings = Record<string, string | null> | undefined;
 
 /** A field's default, serialised the way it is stored. */
-function serializeDefault(field: V2Field): string {
-  if (field.type === "toggle") return String(field.default);
-  if (field.type === "list" || field.type === "menus")
-    return JSON.stringify(field.default);
-  return field.default;
+function serializeDefault(field: V2Field, settings: Settings): string {
+  const value = fieldDefault(field, settings);
+  return typeof value === "string" ? value : JSON.stringify(value);
 }
 
 /** What the page shows when this field has no v2 value of its own. */
@@ -37,7 +37,7 @@ export function fallbackValue(settings: Settings, field: V2Field): string {
     return JSON.stringify({ ...field.default, menus });
   }
   const legacy = field.legacyKey ? settings?.[field.legacyKey] : null;
-  return legacy ? legacy : serializeDefault(field);
+  return legacy ? legacy : serializeDefault(field, settings);
 }
 
 /** Stored v2 value, else the fallback. "" is a deliberate blank and is kept. */
@@ -198,6 +198,8 @@ export function useV2Content() {
     isLoading: isLoading && !initialSettings,
     /** Text with {tokens} filled in. */
     t,
+    /** Is any online payment gateway on? Known from the first render. */
+    onlinePayment: isOnlinePaymentOn(settings),
     /** Toggle fields: is the section switched on? */
     on: (key: string) => raw(key) !== "false",
     /** List fields, with {tokens} filled in on every value. */

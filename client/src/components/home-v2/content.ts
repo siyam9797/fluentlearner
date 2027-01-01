@@ -10,6 +10,7 @@
  * Headings that show round photos mark each photo position with [img].
  */
 import { BRAND, CONTACT, SITE_STATS } from "@/lib/siteConstants";
+import { ONLINE_PAYMENT_SETTING } from "@shared/const";
 import { V2 } from "./routes";
 
 export type V2ListItemField = {
@@ -85,11 +86,14 @@ export type V2Field =
   | (FieldBase & {
       type: "text" | "textarea" | "image" | "url";
       default: string;
+      /** Built-in wording while online payment is off. */
+      offline?: string;
     })
   | (FieldBase & { type: "toggle"; default: boolean })
   | (FieldBase & {
       type: "list";
       default: V2ListItem[];
+      offline?: V2ListItem[];
       itemFields: V2ListItemField[];
       itemLabel: string;
     })
@@ -104,6 +108,22 @@ export type V2Section = {
   preview?: string;
   fields: V2Field[];
 };
+
+export const isOnlinePaymentOn = (
+  settings: Record<string, string | null> | null | undefined
+) => settings?.[ONLINE_PAYMENT_SETTING] === "true";
+
+/** The built-in value of a field: its offline wording, if it has one, while online payment is off. */
+export function fieldDefault(
+  field: V2Field,
+  settings: Record<string, string | null> | null | undefined
+) {
+  return "offline" in field &&
+    field.offline !== undefined &&
+    !isOnlinePaymentOn(settings)
+    ? field.offline
+    : field.default;
+}
 
 /** The pages listed on the admin Website → Pages screen; `title` matches each section's `page`. */
 export const V2_PAGE_LIST: {
@@ -131,13 +151,13 @@ const text = (
   key: string,
   label: string,
   value: string,
-  extra: Partial<FieldBase> = {}
+  extra: Partial<FieldBase> & { offline?: string } = {}
 ): V2Field => ({ key, label, type: "text", default: value, ...extra });
 const area = (
   key: string,
   label: string,
   value: string,
-  extra: Partial<FieldBase> = {}
+  extra: Partial<FieldBase> & { offline?: string } = {}
 ): V2Field => ({ key, label, type: "textarea", default: value, ...extra });
 const image = (
   key: string,
@@ -1258,11 +1278,17 @@ export const V2_SECTIONS: V2Section[] = [
       area(
         "v2_enroll_header_description",
         "Description",
-        "Three quick steps: choose your course, tell us who you are, and pay securely with bKash. Your seat is confirmed instantly."
+        "Three quick steps: choose your course, tell us who you are, and pay securely with bKash. Your seat is confirmed instantly.",
+        {
+          offline:
+            "Enroll on WhatsApp. Our team will share the payment options and confirm your seat.",
+        }
       ),
       text("v2_enroll_step_course", "Step 1 name", "Choose course"),
       text("v2_enroll_step_details", "Step 2 name", "Your details"),
-      text("v2_enroll_step_payment", "Step 3 name", "Pay"),
+      text("v2_enroll_step_payment", "Step 3 name", "Pay", {
+        offline: "Confirm",
+      }),
     ],
   },
   {
@@ -1311,7 +1337,8 @@ export const V2_SECTIONS: V2Section[] = [
       area(
         "v2_enroll_help_text",
         "Text",
-        "Don't have bKash, or want to pay another way? Message a mentor on WhatsApp."
+        "Don't have bKash, or want to pay another way? Message a mentor on WhatsApp.",
+        { offline: "Questions? Message a mentor on WhatsApp." }
       ),
       area(
         "v2_enroll_help_message",
@@ -1348,7 +1375,12 @@ export const V2_SECTIONS: V2Section[] = [
     "Enroll",
     "/enroll",
     "Enroll in an IELTS Course Online | FluentLearner",
-    "Enroll in a FluentLearner IELTS or spoken English course in three quick steps."
+    "Enroll in a FluentLearner IELTS or spoken English course in three quick steps.",
+    {
+      title: "Enroll in an IELTS Course | FluentLearner",
+      description:
+        "Choose your IELTS course and enroll with our team on WhatsApp.",
+    }
   ),
 
   seoSection(
@@ -1365,7 +1397,8 @@ function seoSection(
   page: string,
   preview: string,
   title: string,
-  description: string
+  description: string,
+  offline: { title?: string; description?: string } = {}
 ): V2Section {
   return {
     id: `${id}-seo`,
@@ -1375,8 +1408,12 @@ function seoSection(
       "Browser tab title and the description shown by Google and social previews.",
     preview,
     fields: [
-      text(`v2_${id}_seo_title`, "Page title", title),
-      area(`v2_${id}_seo_description`, "Description", description),
+      text(`v2_${id}_seo_title`, "Page title", title, {
+        offline: offline.title,
+      }),
+      area(`v2_${id}_seo_description`, "Description", description, {
+        offline: offline.description,
+      }),
     ],
   };
 }
@@ -1387,3 +1424,20 @@ export const V2_FIELDS: Record<string, V2Field> = Object.fromEntries(
     field,
   ])
 );
+
+/** Offline wording for one item of a list: the default list with that item changed. */
+function offlineItem(key: string, index: number, change: V2ListItem) {
+  const field = V2_FIELDS[key];
+  if (field?.type !== "list") throw new Error(`Not a list field: ${key}`);
+  field.offline = field.default.map((item, i) =>
+    i === index ? { ...item, ...change } : item
+  );
+}
+
+offlineItem("v2_home_steps_items", 0, {
+  text: "Pick the plan that fits your goal and enroll with our team on WhatsApp.",
+});
+offlineItem("v2_process_phases", 1, {
+  text: "Choose a course and message us on WhatsApp. Our team will share the payment options.",
+  includes: "Easy enrollment\nFlexible payment\nPersonal study plan",
+});

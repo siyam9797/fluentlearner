@@ -1,7 +1,8 @@
 import { AI_API_KEY_SETTING, GEMINI_API_KEY_SETTING } from "./aiGrading";
-import { BKASH_SECRET_KEYS } from "./bkash";
+import { ONLINE_PAYMENT_SETTING } from "../shared/const";
+import { BKASH_SECRET_KEYS, isBkashConfigured } from "./bkash";
 import { getAllSiteSettings } from "./db";
-import { SSLCOMMERZ_SECRET_KEYS } from "./sslcommerz";
+import { isSslcommerzConfigured, SSLCOMMERZ_SECRET_KEYS } from "./sslcommerz";
 import { META_PROTECTED_SETTING_KEYS } from "./metaSettings";
 
 /** Payment and AI credentials must never be included in public page data. */
@@ -21,5 +22,11 @@ export async function getPublicSiteSettings() {
       map[setting.settingKey] = setting.settingValue;
     }
   }
+  // Decides which built-in wording pages use. If unsure, never promise online payment.
+  const gateways = await Promise.all([
+    isBkashConfigured().catch(() => false),
+    isSslcommerzConfigured().catch(() => false),
+  ]);
+  map[ONLINE_PAYMENT_SETTING] = String(gateways.some(Boolean));
   return map;
 }
