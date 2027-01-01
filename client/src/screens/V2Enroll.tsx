@@ -16,6 +16,7 @@ import {
   Users,
 } from "lucide-react";
 import WhatsAppIcon from "@/components/WhatsAppIcon";
+import { enrollLink } from "@/lib/enrollMessage";
 import { trpc } from "@/lib/trpc";
 import { useSearch } from "@/lib/router";
 import { cn } from "@/lib/utils";
@@ -786,7 +787,11 @@ export default function V2Enroll() {
                       Message us on WhatsApp and we'll help you enroll.
                     </p>
                     <HvButton
-                      href={c.whatsapp("v2_enroll_help_message")}
+                      href={enrollLink(
+                        c.whatsappNumber,
+                        courseTitle,
+                        details.studentName
+                      )}
                       variant="dark"
                       external
                       className="mt-5"

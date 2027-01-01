@@ -3,6 +3,8 @@
  *
  * `facts` describe what the website's code already does, so the owner can confirm them.
  * `needed` lists what only the owner can supply. Nothing here states a policy that was not given.
+ * Business details and the Bangla refund text were given by the owner; the refund text is
+ * awaiting approval, and the English spelling of the registered name is to be confirmed.
  *
  * To publish: replace every `needed` entry with approved text in `facts`, then set
  * LEGAL_PAGES_APPROVED to true. That opens the pages, footer links, search data and sitemap entries.
@@ -17,6 +19,8 @@ export type LegalSection = {
   id: string;
   title: string;
   facts?: string[];
+  /** Language of `facts` when it is not English. */
+  lang?: "bn";
   needed?: string[];
 };
 
@@ -32,11 +36,16 @@ export type LegalPage = {
 const BUSINESS_DETAILS: LegalSection = {
   id: "who-we-are",
   title: "Who we are",
+  facts: [
+    "Registered name: ফ্লুয়েন্ট লার্নার আইইএলটিএস এন্ড ইমিগ্রেশন সেন্টার",
+    "Name in English: Fluent Learner IELTS and Immigration Center",
+    "Trading as FluentLearner, a sole proprietorship.",
+    "Trade licence: TRAD/CHTG/021134/2023, Chattogram City Corporation",
+    "Address: 2nd Floor, House 1, Lane 1, Block J, Halishahar, Chattogram-4216",
+  ],
   needed: [
-    "Registered business name",
-    "Trade licence or registration number",
-    "Registered address",
-    "Date this page takes effect",
+    "Confirm the English spelling of the registered name",
+    "Date this page takes effect (set on the day of publishing)",
   ],
 };
 
@@ -186,41 +195,21 @@ export const LEGAL_PAGES: LegalPage[] = !LEGAL_PAGES_VISIBLE
         sections: [
           BUSINESS_DETAILS,
           {
-            id: "eligibility",
-            title: "When a refund is available",
-            needed: [
-              "Whether you give refunds, and in which cases",
-              "The time limit, such as days after payment or number of classes attended",
-              "Anything that is never refunded",
+            id: "policy",
+            title: "Refunds (awaiting approval)",
+            lang: "bn",
+            facts: [
+              "ভর্তি নিশ্চিত হওয়ার পর ব্যক্তিগত কারণে বা সিদ্ধান্ত পরিবর্তনের জন্য কোর্স ফি ফেরতযোগ্য নয়। তবে এসব ক্ষেত্রে টাকা ফেরত দেওয়া হবে: (১) একই কোর্সের জন্য একাধিকবার পেমেন্ট হলে, অতিরিক্ত টাকা; (২) টাকা কেটে নেওয়া হলেও ভর্তি সম্পন্ন করা না গেলে; (৩) FluentLearner কোর্স বাতিল করলে বা শুরু করতে না পারলে। সমস্যা নিশ্চিত হওয়ার ১০ দিনের মধ্যে একই পেমেন্ট মাধ্যমে টাকা ফেরত দেওয়া হবে। আবেদনের জন্য ট্রানজেকশন আইডিসহ WhatsApp বা ইমেইলে যোগাযোগ করুন। আইন অনুযায়ী শিক্ষার্থীর অন্য কোনো অধিকার থাকলে, এই নীতি তা সীমিত করে না।",
             ],
           },
           {
-            id: "cancelled",
-            title: "If FluentLearner cancels or moves a batch",
-            needed: ["What the student is offered: refund, transfer or credit"],
-          },
-          {
-            id: "transfer",
-            title: "Changing batch or course",
+            id: "open",
+            title: "Not covered yet",
             needed: [
-              "Whether a student can transfer, the deadline and any fee",
-            ],
-          },
-          {
-            id: "request",
-            title: "How to request a refund",
-            needed: [
-              "Where to send the request and what to include",
-              "Who decides, and how soon you reply",
-            ],
-          },
-          {
-            id: "payment",
-            title: "How refunds are paid",
-            needed: [
-              "The refund method and how many days it takes",
-              "Whether gateway charges are deducted",
-              "How instalments and discounted fees are handled",
+              "What happens if FluentLearner moves a batch to another time",
+              "Whether a student can change batch or course, the deadline and any fee",
+              "How soon you reply to a refund request",
+              "How gateway charges, instalments and discounted fees are handled",
             ],
           },
         ],

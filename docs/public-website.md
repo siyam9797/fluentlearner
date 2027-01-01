@@ -38,6 +38,10 @@ A value is resolved in this order:
 
 Some fields also have an `offline` wording, used instead of `default` while no payment gateway is on. The server sets the `online_payment_on` public setting (`server/publicSiteSettings.ts`). Text saved on Admin → Website still wins over both, so a saved value does not follow the payment switch.
 
+The "Enroll on WhatsApp" button on `/enroll` sends a fixed message with the course and the student's name (`client/src/lib/enrollMessage.ts`), never their phone number or email.
+
+**To do with online payment:** add a terms checkbox to `/enroll`, once the legal pages are approved.
+
 An empty string `""` means "deliberately blank".
 
 Text may contain tokens that are filled in at render time: `{scorers}`, `{avgBand}`, `{years}`, `{founder}`. In headings that show round photos, `[img]` marks each photo position.

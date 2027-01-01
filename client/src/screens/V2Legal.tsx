@@ -61,6 +61,7 @@ export default function V2Legal({ page }: { page: LegalPage }) {
                 {section.facts?.map(fact => (
                   <p
                     key={fact}
+                    lang={section.lang}
                     className="mb-4 text-lg leading-relaxed text-ink/80"
                   >
                     {fact}
