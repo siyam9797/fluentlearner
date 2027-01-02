@@ -362,15 +362,18 @@ export default function AdminMedia() {
                         <ExternalLink className="h-3.5 w-3.5" />
                         Open file
                       </a>
-                      <button
-                        type="button"
-                        onClick={() => renameFile(file)}
-                        disabled={rename.isPending}
-                        className="flex h-9 w-full items-center gap-2 px-2.5 text-xs text-[#30363d] hover:bg-[#f5f5f5] disabled:text-gray-400"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                        Rename
-                      </button>
+                      {/* A recording's name says which student made it. */}
+                      {!file.key.startsWith("speaking/") && (
+                        <button
+                          type="button"
+                          onClick={() => renameFile(file)}
+                          disabled={rename.isPending}
+                          className="flex h-9 w-full items-center gap-2 px-2.5 text-xs text-[#30363d] hover:bg-[#f5f5f5] disabled:text-gray-400"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          Rename
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => deleteFile(file)}

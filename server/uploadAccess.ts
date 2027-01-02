@@ -1,5 +1,6 @@
 import { canAccessAdminDashboard, canManageEnrollments } from "@shared/roles";
 import { getAttemptUserId } from "./mockDb";
+import { privateFolder, type PrivateFolder } from "./privateFolders";
 
 type Viewer = { id: number; role: string };
 
@@ -23,13 +24,13 @@ const speaking: Rule = async (viewer, [file, ...deeper]) => {
   );
 };
 
-/** Upload folders that are not public. A web server in front of the app must not serve them itself. */
-const PRIVATE_FOLDERS = new Map<string, Rule>([
-  ["payment-screenshots", paymentScreenshots],
-  ["speaking", speaking],
-]);
+/** A web server in front of the app must not serve these folders itself. */
+const RULES: Record<PrivateFolder, Rule> = {
+  "payment-screenshots": paymentScreenshots,
+  speaking,
+};
 
 export function privateUploadRule(folder: string) {
-  // Some disks ignore capital letters, so "Speaking" would open the same files.
-  return PRIVATE_FOLDERS.get(folder.toLowerCase());
+  const name = privateFolder(folder);
+  return name && RULES[name];
 }

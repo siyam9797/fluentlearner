@@ -127,7 +127,7 @@ mysql -h localhost -u fluentlearner -p fluentlearner < ~/backups/db-<date>.sql
 
 - **Server-side edits get in the way.** Don't edit files in `/var/www/fluentlearner/app` by hand. If `git pull` refuses because of local changes, check them with `git status` and `git diff`, then `git stash` (it can be undone) and pull again.
 - **"9 vulnerabilities" from `npm ci`** come from development-only tools (tests, migrations) that never run on the live site. Check the live packages with `npm audit --omit=dev`. **Never run `npm audit fix --force`:** it makes breaking upgrades.
-- **Uploads** live in `UPLOAD_DIR` (default `client/public/uploads`) and are served by the app's `/uploads/*` route, which asks for a sign-in before it opens payment screenshots or students' speaking recordings. They survive deploys. Back them up separately: `tar czf ~/backups/uploads-$(date +%F).tgz client/public/uploads` (or your `UPLOAD_DIR`).
+- **Uploads** live in `UPLOAD_DIR` (default `client/public/uploads`) and are served by the app's `/uploads/*` route, which asks for a sign-in before it opens payment screenshots or students' speaking recordings. They survive deploys. New payment screenshots and speaking recordings can be read only by the account that runs the app, so if the app moves to another account, give that account the whole upload folder (`chown -R`). Back them up separately: `tar czf ~/backups/uploads-$(date +%F).tgz client/public/uploads` (or your `UPLOAD_DIR`).
 - **Link previews** (WhatsApp, Facebook) are cached by those apps. After changing a course image, use Facebook's Sharing Debugger → **Scrape Again**; WhatsApp needs a fresh share.
 - **Node version:** the server runs Node 24, and the project supports Node 22 or newer.
 

@@ -4,6 +4,7 @@ import { eq, sql } from "drizzle-orm";
 import { ENV } from "./_core/env";
 import { cleanFileName } from "./storage";
 import { getDb } from "./db";
+import { privateFolder } from "./privateFolders";
 import {
   appUsers,
   courses,
@@ -255,6 +256,9 @@ const RICH_TEXT_COLUMNS = [
  */
 export async function renameMediaFile(value: string, requestedName: string) {
   const key = safeMediaKey(value);
+  // A recording's name says which student made it (server/uploadAccess.ts).
+  if (privateFolder(key.split("/")[0]) === "speaking")
+    throw new Error("Speaking recordings cannot be renamed.");
   const folder = path.posix.dirname(key);
   const oldName = path.posix.basename(key);
   const oldExtension = path.posix.extname(oldName).slice(1);
