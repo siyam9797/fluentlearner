@@ -3,7 +3,7 @@ import path from "node:path";
 import { ENV } from "@server/_core/env";
 import { fileResponse } from "@server/fileResponse";
 import { sessionService } from "@server/_core/session";
-import { canAccessAdminDashboard } from "@shared/roles";
+import { privateUploadRule } from "@server/uploadAccess";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -39,9 +39,11 @@ export async function GET(
     return new Response("Not found", { status: 404 });
   }
 
-  if (segments[0] === "payment-screenshots") {
+  const [folder, ...rest] = segments;
+  const mayOpen = privateUploadRule(folder);
+  if (mayOpen) {
     const user = await sessionService.authenticateRequest(request).catch(() => null);
-    if (!user || !canAccessAdminDashboard(user.role)) {
+    if (!user || !(await mayOpen(user, rest))) {
       return new Response("Forbidden", { status: 403 });
     }
   }
@@ -67,8 +69,8 @@ export async function GET(
     return fileResponse(request, realFile, stat, {
       contentType,
       download: contentType === "application/octet-stream" || extension === "csv" || extension === "txt",
-      // Payment screenshots are for signed-in staff only, so nothing may keep a copy.
-      cacheControl: segments[0] === "payment-screenshots" ? "private, no-store" : "public, max-age=3600",
+      // A file that needs a sign-in must not be kept by anything on the way.
+      cacheControl: mayOpen ? "private, no-store" : "public, max-age=3600",
     });
   } catch (error) {
     if (["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException).code ?? "")) {

@@ -800,6 +800,17 @@ async function loadAttempt(attemptId: number) {
   return isExpired(attempt) ? finalizeAttempt(attempt.id) : attempt;
 }
 
+/** Whose attempt this is. Unlike `getOwnedAttempt`, it never closes an attempt that has run out of time. */
+export async function getAttemptUserId(attemptId: number) {
+  const database = await db();
+  const [attempt] = await database
+    .select({ userId: mockAttempts.userId })
+    .from(mockAttempts)
+    .where(eq(mockAttempts.id, attemptId))
+    .limit(1);
+  return attempt?.userId ?? null;
+}
+
 export async function getOwnedAttempt(attemptId: number, userId: number) {
   const attempt = await loadAttempt(attemptId);
   if (!attempt || attempt.userId !== userId)

@@ -30,6 +30,9 @@ fail() { printf '\n\033[31m✗ %s\033[0m\n' "$*" >&2; exit 1; }
 cd "$APP_DIR"
 command -v pm2 >/dev/null || fail "pm2 is not installed"
 [ -f .env ] || fail ".env is missing in ${APP_DIR}"
+# It holds the database password, and other sites on this server have accounts of their own: only the
+# account that deploys and runs the app may read it.
+chown "$(id -un)" .env && chmod 600 .env || fail "Could not make .env private"
 mkdir -p "$BACKUP_DIR"
 
 step "Deploying $(git log --oneline -1)"

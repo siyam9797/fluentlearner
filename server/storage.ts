@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { ENV } from "./_core/env";
 import { optimizeUploadedImage } from "./imageOptimizer";
+import { uploadMode } from "./privateFolders";
 
 function safeKey(relKey: string) {
   const key = relKey
@@ -26,7 +27,7 @@ export async function storagePut(
     throw new Error("Invalid upload path");
   await fs.mkdir(path.dirname(target), { recursive: true });
   const stored = await optimizeUploadedImage(data, path.extname(key).slice(1));
-  await fs.writeFile(target, stored);
+  await fs.writeFile(target, stored, { mode: uploadMode(key) });
   return {
     key,
     url: `${ENV.publicUploadUrl.replace(/\/$/, "")}/${key}`,
@@ -76,7 +77,7 @@ export async function storagePutNamed(
     await fs.mkdir(path.dirname(target), { recursive: true });
     try {
       // "wx" fails if the file exists, so two uploads can never overwrite each other.
-      await fs.writeFile(target, stored, { flag: "wx" });
+      await fs.writeFile(target, stored, { flag: "wx", mode: uploadMode(key) });
       return {
         key,
         url: `${ENV.publicUploadUrl.replace(/\/$/, "")}/${key}`,

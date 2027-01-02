@@ -8,7 +8,7 @@ import {
   isBkashEnabled,
   savedBkashSettings,
 } from "./bkash";
-import { canManageUsers } from "@shared/roles";
+import { canManageEnrollments, canManageUsers } from "@shared/roles";
 import {
   SSLCOMMERZ_BASE_URLS,
   SSLCOMMERZ_SETTINGS,
@@ -775,7 +775,13 @@ export const appRouter = router({
   }),
 
   media: router({
-    list: adminProcedure.query(() => listMediaFiles()),
+    list: adminProcedure.query(async ({ ctx }) => {
+      const files = await listMediaFiles();
+      // Mentors cannot open payment screenshots, so their library does not list them.
+      return canManageEnrollments(ctx.user.role)
+        ? files
+        : files.filter(file => !file.key.startsWith("payment-screenshots/"));
+    }),
     upload: adminProcedure
       .input(
         z.object({

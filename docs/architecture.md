@@ -113,7 +113,11 @@ Uploaded files are written to local disk under `UPLOAD_DIR` (default `client/pub
 - **Writes** go through `server/storage.ts`. `storagePut` and `storagePutNamed` sanitise the key, refuse path traversal, and keep readable file names.
 - **Images** are recompressed with `sharp` (`server/imageOptimizer.ts`). The original format and any animation are kept. Files under 1 KB or over 25 MB, high-bit-depth images, and any result that would be larger than the original are stored unchanged.
 - **Folders:** `images/`, `branding/`, `resources/`, `mock-audio/`, `speaking/` (student recordings), `avatars/`, `payment-screenshots/`, plus `videos/` and `documents/` for the media library.
-- **Access:** `payment-screenshots/*` is served only to admin-dashboard roles. Everything else is public to anyone who has the URL.
+- **Access** (`server/uploadAccess.ts`): everything is public to anyone who has the URL, except two folders that need a sign-in and are never cached:
+  - `payment-screenshots/*`: Super Admin, Admin and Staff.
+  - `speaking/*`: the student who made the recording (the attempt number at the start of the file name says who), and the people who can mark it (Super Admin, Admin, Staff and Mentor). The media library does not allow renaming a recording.
+  - New files in these folders are saved so that only the account running the app can read them (`server/privateFolders.ts`).
+  - A web server that serves `/uploads/` from disk must hand these two folders to the app: `deploy/nginx-private-uploads.conf`.
 - **Next image optimizer:** only `/uploads/images/**`, `/uploads/branding/**` and root files may pass through it (`next.config.ts` `images.localPatterns`, kept in sync with `OPTIMIZABLE` in `client/src/lib/image.ts`). The optimizer caches responses regardless of who requested them, so private files must never go through it.
 - **Media library** (`server/media.ts`): lists files on disk, marks which ones are referenced by database rows, and deletes unused files.
 

@@ -68,4 +68,21 @@ describe("renaming media", () => {
     ).rejects.toThrow("Enter a file name");
     await expect(renameMediaFile("../secret.png", "x")).rejects.toThrow();
   });
+
+  it("refuses to rename a speaking recording, however the folder is spelled", async () => {
+    const recording = path.join(dir, "speaking", "12-34-abc.webm");
+    await fs.mkdir(path.dirname(recording), { recursive: true });
+    await fs.writeFile(recording, "voice");
+    const before = updates.length;
+    for (const address of [
+      "/uploads/speaking/12-34-abc.webm",
+      "speaking/12-34-abc.webm",
+      "Speaking/12-34-abc.webm",
+    ])
+      await expect(renameMediaFile(address, "hello")).rejects.toThrow(
+        "Speaking recordings cannot be renamed"
+      );
+    expect(await fs.readFile(recording, "utf8")).toBe("voice");
+    expect(updates.length).toBe(before);
+  });
 });
