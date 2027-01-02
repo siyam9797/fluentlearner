@@ -127,13 +127,13 @@ mysql -h localhost -u fluentlearner -p fluentlearner < ~/backups/db-<date>.sql
 
 - **Server-side edits get in the way.** Don't edit files in `/var/www/fluentlearner/app` by hand. If `git pull` refuses because of local changes, check them with `git status` and `git diff`, then `git stash` (it can be undone) and pull again.
 - **"9 vulnerabilities" from `npm ci`** come from development-only tools (tests, migrations) that never run on the live site. Check the live packages with `npm audit --omit=dev`. **Never run `npm audit fix --force`:** it makes breaking upgrades.
-- **Uploads** live in `UPLOAD_DIR` (default `client/public/uploads`) and are served by the app's `/uploads/*` route, which keeps payment screenshots admin-only. They survive deploys. Back them up separately: `tar czf ~/backups/uploads-$(date +%F).tgz client/public/uploads` (or your `UPLOAD_DIR`).
+- **Uploads** live in `UPLOAD_DIR` (default `client/public/uploads`) and are served by the app's `/uploads/*` route, which asks for a sign-in before it opens payment screenshots or students' speaking recordings. They survive deploys. Back them up separately: `tar czf ~/backups/uploads-$(date +%F).tgz client/public/uploads` (or your `UPLOAD_DIR`).
 - **Link previews** (WhatsApp, Facebook) are cached by those apps. After changing a course image, use Facebook's Sharing Debugger → **Scrape Again**; WhatsApp needs a fresh share.
 - **Node version:** the server runs Node 24, and the project supports Node 22 or newer.
 
 ## Setting up a new server (PM2)
 
-1. Install Node 22+, MySQL 8, PM2 (`npm i -g pm2`), and a reverse proxy with HTTPS (Nginx + Certbot, or Caddy) that forwards to `127.0.0.1:3000`. Nginx must allow large uploads: set `client_max_body_size 90m;` for the site (files travel as base64, so a 64 MB video is about 86 MB).
+1. Install Node 22+, MySQL 8, PM2 (`npm i -g pm2`), and a reverse proxy with HTTPS (Nginx + Certbot, or Caddy) that forwards to `127.0.0.1:3000`. Nginx must allow large uploads: set `client_max_body_size 90m;` for the site (files travel as base64, so a 64 MB video is about 86 MB). If Nginx serves `/uploads/` from disk itself, also add the two blocks in `deploy/nginx-private-uploads.conf`, or payment screenshots and students' recordings open without a sign-in.
 2. `git clone` the repository into the app folder, and create `.env` with at least:
    ```sh
    NODE_ENV=production

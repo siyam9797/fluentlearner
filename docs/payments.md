@@ -74,7 +74,7 @@ In **Admin → Settings → Online payment** (Admin or Super Admin), or through 
 - **Reject** it with a reason.
 - **Edit** contact details, batch, student ID, notes or status (`pending`, `verified`, `rejected`, `refunded`).
 
-Online payments arrive already `verified`. Payment screenshots (`/uploads/payment-screenshots/*`) are visible only to admin-dashboard roles.
+Online payments arrive already `verified`. Payment screenshots (`/uploads/payment-screenshots/*`) can be opened only by Super Admin, Admin and Staff, not Mentors.
 
 ## Manual payment methods
 
